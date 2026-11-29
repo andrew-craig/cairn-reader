@@ -75,14 +75,13 @@ services:
   # Uses service_started (not service_healthy) because vault-init is responsible
   # for the initial unseal - it cannot wait for Vault to be healthy first.
   #
-  # The image is built from ../vault-init/Dockerfile, which extends
-  # hashicorp/vault with the required CLI tools (openssl, grep) baked in
-  # at build time. The container runs as the unprivileged `vault` user
-  # rather than as root with runtime `apk add`.
+  # The image (published by .github/workflows/docker-build-vault-init.yml)
+  # is built from ../vault-init/Dockerfile, which extends hashicorp/vault
+  # with the required CLI tools (openssl, grep) baked in at build time. The
+  # container runs as the unprivileged `vault` user rather than as root with
+  # runtime `apk add`.
   vault-init:
     image: ghcr.io/${GITHUB_ORG:-cairn-app}/cairn-vault-init:${IMAGE_TAG:-latest}
-    build:
-      context: ../vault-init
     depends_on:
       vault:
         condition: service_started
@@ -111,8 +110,6 @@ services:
   # For higher security, consider Vault Transit auto-unseal or a cloud KMS.
   vault-unseal:
     image: ghcr.io/${GITHUB_ORG:-cairn-app}/cairn-vault-init:${IMAGE_TAG:-latest}
-    build:
-      context: ../vault-init
     depends_on:
       vault:
         condition: service_started

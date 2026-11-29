@@ -75,4 +75,4 @@ jobs:
           build-args: VERSION=${{ github.run_number }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-          platforms: linux/arm64
+          platforms: linux/amd64
