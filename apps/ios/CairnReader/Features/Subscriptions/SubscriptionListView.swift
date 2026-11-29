@@ -1,9 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// RSS or Newsletters, pushed from You: each source with a Feed/Reads menu for where its new
-/// items go. RSS feeds can be unsubscribed (swipe, then confirm) and added through the add-link
-/// sheet in feed mode; Newsletters shows the ingest address from its add button.
+/// RSS, Social or Newsletters, pushed from You: each source with a Feed/Reads menu for where its
+/// new items go. RSS feeds and social accounts can be unsubscribed (swipe, then confirm) and added
+/// through the add-link sheet in feed mode; Newsletters shows the ingest address from its add button.
 struct SubscriptionListView: View {
     private let session: UserSession
     @State private var model: SubscriptionListModel
@@ -39,13 +39,13 @@ struct SubscriptionListView: View {
         }
         .overlay { emptyState }
         .refreshable { await model.load() }
-        .navigationTitle(model.kind == .rss ? "RSS" : "Newsletters")
+        .navigationTitle(title)
         .toolbarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button(model.kind == .rss ? "Add feed" : "Add newsletter", systemImage: "plus") {
+                Button(addTitle, systemImage: "plus") {
                     switch model.kind {
-                    case .rss: isAddingFeed = true
+                    case .rss, .social: isAddingFeed = true
                     case .newsletters: isShowingAddress = true
                     }
                 }
@@ -125,10 +125,28 @@ struct SubscriptionListView: View {
             if model.isLoading {
                 ProgressView()
             } else {
-                ContentUnavailableView(
-                    model.kind == .rss ? "No RSS feeds yet" : "No newsletters yet",
-                    systemImage: model.kind == .rss ? "dot.radiowaves.up.forward" : "envelope")
+                switch model.kind {
+                case .rss: ContentUnavailableView("No RSS feeds yet", systemImage: "dot.radiowaves.up.forward")
+                case .social: ContentUnavailableView("No social accounts yet", systemImage: "person.2")
+                case .newsletters: ContentUnavailableView("No newsletters yet", systemImage: "envelope")
+                }
             }
+        }
+    }
+
+    private var title: String {
+        switch model.kind {
+        case .rss: "RSS"
+        case .social: "Social"
+        case .newsletters: "Newsletters"
+        }
+    }
+
+    private var addTitle: String {
+        switch model.kind {
+        case .rss: "Add feed"
+        case .social: "Add account"
+        case .newsletters: "Add newsletter"
         }
     }
 }

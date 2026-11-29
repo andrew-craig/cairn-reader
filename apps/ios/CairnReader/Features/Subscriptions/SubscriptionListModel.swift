@@ -2,13 +2,25 @@ import Foundation
 import Observation
 import OSLog
 
-/// One kind of source (RSS feeds or newsletter senders) with the list each delivers to, the RN
-/// `SubscriptionListScreen`. Routing changes and unsubscribes are optimistic: the row changes at
+/// One kind of source (RSS feeds, social accounts or newsletter senders) with the list each
+/// delivers to, the RN `SubscriptionListScreen`. Routing changes and unsubscribes are optimistic: the row changes at
 /// once and is put back, with an error, if the server refuses.
 @Observable
 final class SubscriptionListModel {
     nonisolated enum Kind: Sendable {
-        case rss, newsletters
+        /// Ordinary RSS/Atom feeds.
+        case rss
+        /// Feeds of social accounts (RSS subscriptions tagged with the account).
+        case social
+        case newsletters
+
+        func includes(_ subscription: UnifiedSubscription) -> Bool {
+            switch self {
+            case .rss: subscription.type == .rss && subscription.rssData?.social == nil
+            case .social: subscription.type == .rss && subscription.rssData?.social != nil
+            case .newsletters: subscription.type == .email
+            }
+        }
     }
 
     let kind: Kind
@@ -48,6 +60,9 @@ final class SubscriptionListModel {
     func subtitle(for subscription: UnifiedSubscription) -> String? {
         switch kind {
         case .rss: subscription.rssData?.feedUrl ?? subscription.description
+        case .social:
+            subscription.rssData?.social.flatMap { $0.handle.isEmpty ? nil : $0.handle }
+                ?? subscription.rssData?.feedUrl
         case .newsletters: subscription.emailData?.emailAddress ?? subscription.description
         }
     }
@@ -56,7 +71,7 @@ final class SubscriptionListModel {
         defer { isLoading = false }
         do {
             let all = try await read.listAllSubscriptions().subscriptions
-            subscriptions = all.filter { kind == .newsletters ? $0.type == .email : $0.type != .email }
+            subscriptions = all.filter(kind.includes)
         } catch {
             logger.error("Loading subscriptions failed: \(error.localizedDescription)")
             errorMessage = "Failed to load subscriptions. Please try again."

@@ -51,11 +51,29 @@ struct ModelDecodingTests {
         #expect(email.description == "Weekly")
     }
 
+    @Test func socialAccounts() throws {
+        let detected = try decode(
+            #"""
+            {"url": "https://mastodon.social/@alice.rss", "type": "feed", "title": "Alice",
+             "social": {"platform": "mastodon", "handle": "@alice@mastodon.social"}}
+            """#, as: DetectURLResponse.self)
+        #expect(detected.social == SocialIdentity(platform: "mastodon", handle: "@alice@mastodon.social"))
+
+        let subscription = try decode(
+            #"""
+            {"id": "sub-2", "type": "rss", "title": "Alice", "subscribed_at": "2025-01-01T00:00:00Z", "list": "feed",
+             "rss_data": {"feed_id": "feed-2", "feed_url": "https://mastodon.social/@alice.rss",
+                          "social": {"platform": "mastodon", "handle": "@alice@mastodon.social"}}}
+            """#, as: UnifiedSubscription.self)
+        #expect(subscription.rssData?.social?.handle == "@alice@mastodon.social")
+    }
+
     @Test func detectAndDiscover() throws {
         let detected = try decode(
             #"{"url": "https://example.com/feed.xml", "type": "feed", "title": null}"#, as: DetectURLResponse.self)
         #expect(detected.type == .feed)
         #expect(detected.title == nil)
+        #expect(detected.social == nil)
 
         let discovered = try decode(
             #"{"feeds": [{"url": "https://example.com/feed.xml", "title": ""}]}"#, as: DiscoverFeedResponse.self)

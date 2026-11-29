@@ -49,6 +49,27 @@ struct YouModelTests {
         #expect(countRequest?.url?.query()?.contains("is_favorite=true") == true)
     }
 
+    @Test func countsSocialAccountsApartFromRSS() async {
+        let subscriptions = StubServer.Reply.json(
+            200,
+            #"""
+            { "data": { "subscriptions": [
+              { "id": "sub-1", "type": "rss", "title": "Blog", "subscribed_at": "", "list": "reads",
+                "rss_data": { "feed_id": "feed-1", "feed_url": "https://example.com/feed.xml" } },
+              { "id": "sub-2", "type": "rss", "title": "Alice", "subscribed_at": "", "list": "feed",
+                "rss_data": { "feed_id": "feed-2", "feed_url": "https://mastodon.social/@alice.rss",
+                              "social": { "platform": "mastodon", "handle": "@alice@mastodon.social" } } }
+            ], "total_count": 2, "failed_sources": [] } }
+            """#)
+        let model = makeModel(makeServer(subscriptions: subscriptions, count: countOK))
+
+        await model.refreshIfStale()
+
+        #expect(model.rssCount == 1)
+        #expect(model.socialCount == 1)
+        #expect(model.newslettersCount == 0)
+    }
+
     @Test func subscriptionsFailureStillShowsBookmarks() async {
         let model = makeModel(makeServer(subscriptions: notFound, count: countOK))
         await model.refreshIfStale()

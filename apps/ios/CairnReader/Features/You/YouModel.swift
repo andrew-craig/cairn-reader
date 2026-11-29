@@ -12,6 +12,7 @@ final class YouModel {
 
     /// Nil until first loaded; a failed fetch keeps the last value.
     private(set) var rssCount: Int?
+    private(set) var socialCount: Int?
     private(set) var newslettersCount: Int?
     private(set) var bookmarksCount: Int?
     /// The first failure of the last fetch (subscriptions before bookmarks).
@@ -59,7 +60,8 @@ final class YouModel {
 
         do {
             let all = try await subscriptions.subscriptions
-            rssCount = all.count(where: { $0.type != .email })
+            rssCount = all.count(where: SubscriptionListModel.Kind.rss.includes)
+            socialCount = all.count(where: SubscriptionListModel.Kind.social.includes)
             newslettersCount = all.count(where: { $0.type == .email })
         } catch {
             logger.error("Fetching subscriptions failed: \(error.localizedDescription)")
