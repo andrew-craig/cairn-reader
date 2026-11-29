@@ -99,6 +99,10 @@ const sd = new StyleDictionary({
       buildPath: new URL('../../apps/web/src/theme/', import.meta.url).pathname,
       files: [{ destination: 'colors.css', format: 'css/color-schemes' }],
     },
+    site: {
+      buildPath: new URL('../../apps/site/src/styles/', import.meta.url).pathname,
+      files: [{ destination: 'colors.css', format: 'css/color-schemes' }],
+    },
     mobile: {
       buildPath: new URL('../../apps/mobile/src/constants/', import.meta.url).pathname,
       files: [{ destination: 'colors.ts', format: 'typescript/color-schemes' }],

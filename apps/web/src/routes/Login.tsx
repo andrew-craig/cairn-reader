@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AuthService } from '@cairn/shared';
 import { useAuth } from '../contexts/AuthContext';
 import './Login.css';
@@ -9,8 +9,10 @@ type Mode = 'login' | 'register';
 export default function Login() {
   const navigate = useNavigate();
   const { login } = useAuth();
+  const [searchParams] = useSearchParams();
 
-  const [mode, setMode] = useState<Mode>('login');
+  // ?mode=register opens the Register tab (the hosted site's "Get started" link).
+  const [mode, setMode] = useState<Mode>(searchParams.get('mode') === 'register' ? 'register' : 'login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);

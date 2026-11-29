@@ -6,6 +6,7 @@ Cairn is a read-it-later application consisting of:
 - **iOS App** (Swift/SwiftUI, `apps/ios`): native iOS app with Feed, Reads and You tabs
 - **Android App** (React Native/Expo, `apps/mobile`): Android app with the same tabs
 - **Web App** (React/Vite): browser client with the same Feed, Reads and You structure
+- **Marketing Site** (Astro, `apps/site`): public home, pricing, privacy and terms pages for the hosted service only, served by Cloudflare on the app's hostname
 - **Backend Services** (Go): Microservices for content storage, ingestion, and user management
   - **Read Service**: Article storage, RSS subscriptions, and Feed/Reads routing
   - **User Service**: Authentication and account management
@@ -40,6 +41,7 @@ Read the following documentation as necessary for each task. do not read a docum
 - [iOS App](/apps/ios/CLAUDE.md) - Native Swift/SwiftUI iOS application (the only iOS build)
 - [Android App](/apps/mobile/CLAUDE.md) - React Native/Expo application, Android only
 - [Web App](/apps/web/CLAUDE.md) - React/Vite browser client
+- [Marketing Site](/apps/site/CLAUDE.md) - Astro site for the hosted service (not part of selfhost)
 - [Read Service](/services/read/CLAUDE.md) - Article storage, RSS feed management, and Feed/Reads routing
 - [User Service](/services/users/CLAUDE.md) - Authentication and user management
 - [Email Ingest Service](/services/read/email/CLAUDE.md) - Email-to-article ingestion
