@@ -18,7 +18,7 @@ describe('AddLinkModal dismissal during URL detection', () => {
     const onClose = jest.fn();
 
     render(<AddLinkModal visible onClose={onClose} />);
-    fireEvent.changeText(screen.getByPlaceholderText('Add link'), 'https://example.com');
+    fireEvent.changeText(screen.getByPlaceholderText('Add link or @handle'), 'https://example.com');
 
     await waitFor(() => expect(ReadService.detectURL).toHaveBeenCalled());
 
@@ -36,7 +36,7 @@ describe('AddLinkModal dismissal during URL detection', () => {
     const onClose = jest.fn();
 
     render(<AddLinkModal visible onClose={onClose} />);
-    fireEvent.changeText(screen.getByPlaceholderText('Add link'), 'https://example.com');
+    fireEvent.changeText(screen.getByPlaceholderText('Add link or @handle'), 'https://example.com');
 
     const addButton = await screen.findByText('Add');
     fireEvent.press(addButton);
@@ -71,7 +71,7 @@ describe('AddLinkModal dismissal during Find-feed', () => {
     const onClose = jest.fn();
 
     render(<AddLinkModal visible onClose={onClose} />);
-    fireEvent.changeText(screen.getByPlaceholderText('Add link'), 'https://example.com');
+    fireEvent.changeText(screen.getByPlaceholderText('Add link or @handle'), 'https://example.com');
 
     const findFeedButton = await screen.findByText('Find feed');
     fireEvent.press(findFeedButton);
@@ -120,7 +120,7 @@ describe('AddLinkModal Feed/Reads choice for feeds', () => {
     const addSpy = jest.spyOn(ReadService, 'addURL').mockResolvedValue(feedResponse('reads'));
 
     render(<AddLinkModal visible onClose={jest.fn()} />);
-    fireEvent.changeText(screen.getByPlaceholderText('Add link'), 'https://example.com/rss');
+    fireEvent.changeText(screen.getByPlaceholderText('Add link or @handle'), 'https://example.com/rss');
     fireEvent.press(await screen.findByText('Add Feed'));
 
     await waitFor(() => expect(addSpy).toHaveBeenCalled());
@@ -133,7 +133,7 @@ describe('AddLinkModal Feed/Reads choice for feeds', () => {
     const addSpy = jest.spyOn(ReadService, 'addURL').mockResolvedValue(feedResponse('feed'));
 
     render(<AddLinkModal visible onClose={jest.fn()} />);
-    fireEvent.changeText(screen.getByPlaceholderText('Add link'), 'https://example.com/rss');
+    fireEvent.changeText(screen.getByPlaceholderText('Add link or @handle'), 'https://example.com/rss');
     await screen.findByText('Add Feed');
     fireEvent.press(screen.getByRole('radio', { name: /^Feed:/ }));
     fireEvent.press(screen.getByText('Add Feed'));
@@ -160,7 +160,7 @@ describe('AddLinkModal Feed/Reads choice for feeds', () => {
     const addSpy = jest.spyOn(ReadService, 'addURL').mockResolvedValue({ type: 'page' } as never);
 
     render(<AddLinkModal visible onClose={jest.fn()} />);
-    const input = screen.getByPlaceholderText('Add link');
+    const input = screen.getByPlaceholderText('Add link or @handle');
     fireEvent.changeText(input, 'https://example.com/rss');
     await screen.findByText('Add Feed');
 
@@ -188,7 +188,7 @@ describe('AddLinkModal Feed/Reads choice for feeds', () => {
     const addSpy = jest.spyOn(ReadService, 'addURL');
 
     render(<AddLinkModal visible onClose={jest.fn()} />);
-    const input = screen.getByPlaceholderText('Add link');
+    const input = screen.getByPlaceholderText('Add link or @handle');
     fireEvent.changeText(input, 'https://example.com/post');
     await waitFor(() => expect(ReadService.detectURL).toHaveBeenCalled());
 
@@ -210,7 +210,7 @@ describe('AddLinkModal Feed/Reads choice for feeds', () => {
     const addSpy = jest.spyOn(ReadService, 'addURL').mockResolvedValue({ type: 'page' } as never);
 
     render(<AddLinkModal visible onClose={jest.fn()} />);
-    fireEvent.changeText(screen.getByPlaceholderText('Add link'), 'https://example.com/post');
+    fireEvent.changeText(screen.getByPlaceholderText('Add link or @handle'), 'https://example.com/post');
     fireEvent.press(await screen.findByText('Add'));
 
     expect(screen.queryByRole('radio', { name: /^Feed:/ })).toBeNull();
@@ -232,7 +232,7 @@ describe('AddLinkModal feed mode', () => {
     });
 
     render(<AddLinkModal mode="feed" visible onClose={jest.fn()} />);
-    fireEvent.changeText(screen.getByPlaceholderText('Feed or website URL'), 'https://example.com/rss');
+    fireEvent.changeText(screen.getByPlaceholderText('Feed, website or @handle'), 'https://example.com/rss');
     await screen.findByText('Add Feed');
 
     expect(screen.getByText('Where should new items go?')).toBeTruthy();
@@ -252,7 +252,7 @@ describe('AddLinkModal feed mode', () => {
     const addSpy = jest.spyOn(ReadService, 'addURL');
 
     render(<AddLinkModal mode="feed" visible onClose={jest.fn()} />);
-    const input = screen.getByPlaceholderText('Feed or website URL');
+    const input = screen.getByPlaceholderText('Feed, website or @handle');
     fireEvent.changeText(input, 'https://example.com');
     await screen.findByText('Find feed');
 
@@ -270,7 +270,7 @@ describe('AddLinkModal feed mode', () => {
       .mockResolvedValue({ feeds: [{ url: 'https://example.com/rss', title: 'Example' }] } as never);
 
     render(<AddLinkModal mode="feed" visible onClose={jest.fn()} />);
-    const input = screen.getByPlaceholderText('Feed or website URL');
+    const input = screen.getByPlaceholderText('Feed, website or @handle');
     fireEvent.changeText(input, 'https://example.com');
     await waitFor(() => expect(ReadService.detectURL).toHaveBeenCalled());
 
@@ -278,5 +278,58 @@ describe('AddLinkModal feed mode', () => {
     fireEvent(input, 'submitEditing');
 
     await waitFor(() => expect(discoverSpy).toHaveBeenCalledWith('https://example.com'));
+  });
+});
+
+describe('AddLinkModal social handles', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('detects a handle as typed, defaults to Feed, and subscribes to the resolved feed', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const detectSpy = jest.spyOn(ReadService, 'detectURL').mockResolvedValue({
+      url: 'https://mastodon.social/@alice.rss',
+      type: 'feed',
+      title: 'Alice',
+      social: { platform: 'mastodon', handle: '@alice@mastodon.social' },
+    });
+    const addSpy = jest.spyOn(ReadService, 'addURL').mockResolvedValue({
+      type: 'feed',
+      subscription: { title: 'Alice', list: 'feed' },
+    } as never);
+
+    render(<AddLinkModal mode="feed" visible onClose={jest.fn()} />);
+    fireEvent.changeText(screen.getByPlaceholderText('Feed, website or @handle'), '@alice@mastodon.social');
+    const addFeed = await screen.findByText('Add Feed');
+
+    expect(detectSpy).toHaveBeenLastCalledWith('@alice@mastodon.social');
+    expect(screen.getByRole('radio', { name: /^Feed:/, checked: true })).toBeTruthy();
+    expect(screen.queryByText('Find feed')).toBeNull();
+
+    fireEvent.press(addFeed);
+    await waitFor(() =>
+      expect(addSpy).toHaveBeenCalledWith({
+        url: 'https://mastodon.social/@alice.rss',
+        type: 'feed',
+        title: 'Alice',
+        list: 'feed',
+      }),
+    );
+  });
+
+  it('refuses a handle that does not resolve to an account', async () => {
+    jest.spyOn(ReadService, 'detectURL').mockResolvedValue({
+      url: '@nobody@example.com',
+      type: 'unknown',
+      title: null,
+    });
+    const addSpy = jest.spyOn(ReadService, 'addURL');
+
+    render(<AddLinkModal mode="feed" visible onClose={jest.fn()} />);
+    fireEvent.changeText(screen.getByPlaceholderText('Feed, website or @handle'), '@nobody@example.com');
+    fireEvent.press(await screen.findByText('Add'));
+
+    expect(await screen.findByText("Couldn't find that account")).toBeTruthy();
+    expect(screen.queryByText('Find feed')).toBeNull();
+    expect(addSpy).not.toHaveBeenCalled();
   });
 });

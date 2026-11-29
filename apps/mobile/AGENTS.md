@@ -11,7 +11,7 @@ iOS is not built from here: it ships from the native Swift app in [`apps/ios`](/
 **Key Features:**
 - Device ID or email/password authentication (JWT, tokens in AsyncStorage)
 - Two lists: **Feed** (online-only skim list; only Save to Reads works offline) and **Reads** (offline-first read/triage list); the user picks the list per source
-- Favorites (Bookmarks), archive, RSS and newsletter subscriptions
+- Favorites (Bookmarks), archive, RSS, social account (Mastodon/fediverse, Bluesky) and newsletter subscriptions
 - Offline reading of Reads articles (SQLite); edits queue in a mutation outbox and sync on reconnect
 - Dark mode (follows system preference)
 
@@ -36,7 +36,7 @@ apps/mobile/
     ├── hooks/                # useCursorArticleList, useNetworkStatus, useSyncTrigger
     ├── navigation/           # RootNavigator (stack), TabNavigator (tabs)
     ├── screens/              # Feed, Reads, You (tabs); ReadArticleDetail, AddArticle, Bookmarks, Account, About,
-    │                         #   Rss, Newsletters, Login
+    │                         #   Rss, Social, Newsletters, Login
     ├── services/             # auth, read, system, articleStore, articlePrefetch, articleMutations, outbox,
     │                         #   syncTrigger, feedCache, readsInvalidation, db (SQLite connection + migrations)
     ├── types/                # navigation.ts (client-specific); index.ts re-exports @cairn/shared types
@@ -59,7 +59,7 @@ RootNavigator (Stack)               src/navigation/RootNavigator.tsx
 │   ├── Reads → ReadsScreen
 │   └── You → YouScreen
 ├── ArticleDetail → ReadArticleDetailScreen
-├── AddArticle (modal), Bookmarks, Account, About, RSS, Newsletters
+├── AddArticle (modal), Bookmarks, Account, About, RSS, Social, Newsletters
 ```
 
 Route params are typed in `src/types/navigation.ts` (`RootStackParamList`, `MainTabParamList`); update them when adding a screen. `OfflineBanner` is mounted in `RootNavigator`'s loading, logged-out and authenticated states; `SyncTriggerEffect` only in the authenticated tree.
@@ -78,7 +78,7 @@ Services are static classes or plain objects (no instantiation) in `src/services
 - **ReadsScreen** — `list=reads`, store-first render (`ArticleStore.listRecent`) with a "Showing cached data" banner when the background refetch fails. Every list sync (including pull-to-refresh) calls `ArticleStore.upsertMany` then `SyncTrigger.run()`; `readsInvalidation` marks the list stale after Save to Reads. Queued saves (`ArticleStore.listPendingSaves`) are listed above the server page until it includes them, using the metadata from the Feed row and an `ArticleRow` `pending` note ("Waiting to save — will sync when online"); opening one offline shows "Not available offline" unless a body was stored. The merged set is snapshotted before each first-page fetch (so a save that drains after the fetch stays listed until the next one), while the indicator is re-read after every `SyncTrigger.run()`. Rows swipe right-to-left to archive (`SwipeAction`, gesture-handler `Swipeable`; `App.tsx` mounts `GestureHandlerRootView`; takes a direction, icon and theme colour, and springs back if `onAction` rejects): releasing past the icon's full width archives via `ArticleMutations.archive`, shorter springs back.
 - **Search** (Feed, Reads, Bookmarks) — `HeaderSearch` in `ScreenHeader`, mirroring web: the round search button morphs into a pill over the title. `useCursorArticleList` owns the open state and query and runs a debounced live search (`searchUserContents`); results replace the list while a query is held, and clearing it restores the pre-search list and refreshes it quietly.
 - **ReadArticleDetailScreen** — reader (`ArticleContent`, `react-native-render-html`). Resolves the article by id from `ArticleStore`, skips the fetch when the stored `contentHash` matches, and shows "Not available offline" when offline with nothing cached.
-- **YouScreen** — profile hub (stats, links to Bookmarks, Account, About, RSS, Newsletters). **RssScreen / NewslettersScreen** render `SubscriptionListScreen`, which has a per-source Feed/Reads toggle (`ReadService.setSourceList`; affects new items only). **AddLinkModal** asks Feed or Reads (`ListChoice`, which explains both) when subscribing to a feed. RssScreen's "Add feed" button opens it with `mode="feed"`: a non-feed URL can only go through Find feed, never be saved as an article.
+- **YouScreen** — profile hub (stats, links to Bookmarks, Account, About, RSS, Social, Newsletters). **RssScreen / SocialScreen / NewslettersScreen** render `SubscriptionListScreen`, which has a per-source Feed/Reads toggle (`ReadService.setSourceList`; affects new items only). RSS and Social split RSS subscriptions by `rss_data.social` (`isRssSubscription` / `isSocialSubscription` from `@cairn/shared`); Social shows each account's handle. **AddLinkModal** asks Feed or Reads (`ListChoice`, which explains both) when subscribing to a feed, defaulting to Feed for a social account. It also takes a social handle (`@user@host`, `@name.bsky.social`; `isSocialHandle`): the handle goes to `detectURL` as typed, the resolved feed URL is what gets added, and an unresolved handle is refused. RssScreen's and SocialScreen's add buttons open it with `mode="feed"`: a non-feed URL can only go through Find feed, never be saved as an article.
 - **LoginScreen** — device login, email login/registration, and a server URL field (`setServerUrl()`, no rebuild). **AccountScreen** — logout, device → email/password upgrade, password change.
 
 ## Services (offline model)

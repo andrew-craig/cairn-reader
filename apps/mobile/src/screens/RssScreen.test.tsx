@@ -51,7 +51,7 @@ describe('RssScreen Add feed', () => {
     expect(await screen.findByText('No RSS feeds yet')).toBeTruthy();
 
     fireEvent.press(screen.getByLabelText('Add feed'));
-    fireEvent.changeText(screen.getByPlaceholderText('Feed or website URL'), 'https://go.dev/feed');
+    fireEvent.changeText(screen.getByPlaceholderText('Feed, website or @handle'), 'https://go.dev/feed');
     await screen.findByText('Add Feed');
     fireEvent.press(screen.getByRole('radio', { name: /^Feed:/ }));
     fireEvent.press(screen.getByText('Add Feed'));

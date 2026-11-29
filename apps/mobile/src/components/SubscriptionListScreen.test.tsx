@@ -124,19 +124,19 @@ describe('SubscriptionListScreen Feed/Reads routing', () => {
     expect(isSelected(feedButton('Go Blog'))).toBe(false);
   });
 
-  it('offers no toggle for source types the backend cannot route', async () => {
+  it('offers no toggle for a source the backend cannot route', async () => {
+    // An RSS entry without its feed details has no feed ID to route by.
     renderList([
       {
-        id: 'soc-1',
-        type: 'social',
-        title: 'Some Account',
+        id: 'rss-x',
+        type: 'rss',
+        title: 'Some Feed',
         subscribed_at: '2025-01-01T00:00:00Z',
         list: 'reads',
-        social_data: { platform: 'x', handle: 'acct' },
       },
     ]);
-    await screen.findByText('Some Account');
+    await screen.findByText('Some Feed');
 
-    expect(screen.queryByLabelText('Send Some Account to Feed')).toBeNull();
+    expect(screen.queryByLabelText('Send Some Feed to Feed')).toBeNull();
   });
 });

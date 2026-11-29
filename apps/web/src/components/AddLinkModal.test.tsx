@@ -191,3 +191,56 @@ describe('AddLinkModal Enter key', () => {
     expect(addSpy).not.toHaveBeenCalled();
   });
 });
+
+describe('AddLinkModal social handles', () => {
+  beforeEach(() => vi.restoreAllMocks());
+
+  it('detects a handle as typed, defaults to Feed, and adds the resolved feed URL', async () => {
+    const detect = vi.spyOn(ReadService, 'detectURL').mockResolvedValue({
+      url: 'https://mastodon.social/@alice.rss',
+      type: 'feed',
+      title: 'Alice',
+      social: { platform: 'mastodon', handle: '@alice@mastodon.social' },
+    });
+    const add = vi.spyOn(ReadService, 'addURL').mockResolvedValue({ type: 'feed' } as never);
+    render(<AddLinkModal onClose={vi.fn()} />);
+
+    await userEvent.type(screen.getByLabelText('URL to add'), '@alice@mastodon.social');
+    const addFeed = await screen.findByRole('button', { name: 'Add Feed' });
+
+    expect(detect).toHaveBeenLastCalledWith('@alice@mastodon.social');
+    expect((screen.getByRole('radio', { name: 'Feed' }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Find feed' })).toBeNull();
+
+    await userEvent.click(addFeed);
+    expect(add).toHaveBeenCalledWith({
+      url: 'https://mastodon.social/@alice.rss',
+      type: 'feed',
+      title: 'Alice',
+      list: 'feed',
+    });
+  });
+
+  it('refuses a handle that does not resolve to an account', async () => {
+    vi.spyOn(ReadService, 'detectURL').mockResolvedValue({ url: '@nobody@example.com', type: 'unknown', title: null });
+    const add = vi.spyOn(ReadService, 'addURL');
+    render(<AddLinkModal onClose={vi.fn()} />);
+
+    await userEvent.type(screen.getByLabelText('URL to add'), '@nobody@example.com');
+    await waitFor(() => expect(ReadService.detectURL).toHaveBeenCalled());
+    await userEvent.click(await screen.findByRole('button', { name: 'Add' }));
+
+    expect(await screen.findByText("Couldn't find that account")).toBeTruthy();
+    expect(add).not.toHaveBeenCalled();
+  });
+
+  it('keeps the Reads default for an ordinary feed', async () => {
+    vi.spyOn(ReadService, 'detectURL').mockResolvedValue({ url: 'https://example.com/rss', type: 'feed', title: 'Blog' });
+    render(<AddLinkModal onClose={vi.fn()} />);
+
+    await userEvent.type(screen.getByLabelText('URL to add'), 'https://example.com/rss');
+    await screen.findByRole('button', { name: 'Add Feed' });
+
+    expect((screen.getByRole('radio', { name: 'Reads' }) as HTMLInputElement).checked).toBe(true);
+  });
+});

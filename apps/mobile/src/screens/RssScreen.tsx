@@ -2,9 +2,7 @@ import React, { useState } from 'react';
 import { SubscriptionListScreen } from '../components/SubscriptionListScreen';
 import { AddLinkModal } from '../components/AddLinkModal';
 import { IconButton } from '../components/common/IconButton';
-import { UnifiedSubscription } from '@cairn/shared';
-
-const rssFilter = (s: UnifiedSubscription) => s.type !== 'email';
+import { UnifiedSubscription, isRssSubscription } from '@cairn/shared';
 
 const getRssSubtitle = (s: UnifiedSubscription): string | undefined =>
   s.rss_data?.feed_url ?? s.description;
@@ -17,7 +15,7 @@ export const RssScreen: React.FC = () => {
     <>
       <SubscriptionListScreen
         title="RSS"
-        filter={rssFilter}
+        filter={isRssSubscription}
         getSubtitle={getRssSubtitle}
         headerActions={
           <IconButton icon="add" onPress={() => setModalVisible(true)} size={24} accessibilityLabel="Add feed" />

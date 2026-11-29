@@ -9,7 +9,7 @@ import { GlobalStyles } from '../constants/globalStyles';
 import { ChevronRightIcon } from '../components/icons';
 import { RootStackParamList } from '../types';
 import { ReadService } from '../services/read';
-import { pluralize } from '@cairn/shared';
+import { isRssSubscription, isSocialSubscription, pluralize } from '@cairn/shared';
 
 type YouScreenNavigationProp = StackNavigationProp<RootStackParamList>;
 
@@ -69,6 +69,7 @@ export const YouScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [rssCount, setRssCount] = useState(0);
+  const [socialCount, setSocialCount] = useState(0);
   const [newslettersCount, setNewslettersCount] = useState(0);
   const [bookmarksCount, setBookmarksCount] = useState(0);
 
@@ -104,7 +105,8 @@ export const YouScreen: React.FC = () => {
 
         if (subscriptionsResult.status === 'fulfilled') {
           const subs = subscriptionsResult.value.subscriptions;
-          setRssCount(subs.filter(s => s.type !== 'email').length);
+          setRssCount(subs.filter(isRssSubscription).length);
+          setSocialCount(subs.filter(isSocialSubscription).length);
           setNewslettersCount(subs.filter(s => s.type === 'email').length);
         } else {
           console.error('Error fetching subscriptions:', subscriptionsResult.reason);
@@ -136,6 +138,10 @@ export const YouScreen: React.FC = () => {
 
   const handleRssPress = () => {
     navigation.navigate('RSS');
+  };
+
+  const handleSocialPress = () => {
+    navigation.navigate('Social');
   };
 
   const handleNewslettersPress = () => {
@@ -197,6 +203,12 @@ export const YouScreen: React.FC = () => {
             title="RSS"
             subtitle={loading ? 'Loading...' : `${rssCount} ${pluralize(rssCount, 'subscription')}`}
             onPress={handleRssPress}
+            isDark={isDark}
+          />
+          <MenuItem
+            title="Social"
+            subtitle={loading ? 'Loading...' : `${socialCount} ${pluralize(socialCount, 'account')}`}
+            onPress={handleSocialPress}
             isDark={isDark}
           />
           <MenuItem
