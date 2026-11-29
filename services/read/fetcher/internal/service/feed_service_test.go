@@ -3,6 +3,10 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -154,8 +158,101 @@ func (m *MockFeedSubscriptionRepository) CountByUserID(ctx context.Context, user
 	return args.Int(0), args.Error(1)
 }
 
-// Note: TestSubscribe_NewFeed would require mocking the HTTP client
-// We'll focus on testable components with existing feed instead
+// newFeedServer serves an RSS feed at /@alice.rss and /blog.xml, and a NodeInfo
+// document announcing an ActivityPub server.
+func newFeedServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	var srv *httptest.Server
+	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/@alice.rss", "/blog.xml":
+			fmt.Fprint(w, `<?xml version="1.0"?><rss version="2.0"><channel><title>Alice</title><link>https://example.com</link></channel></rss>`)
+		case "/.well-known/nodeinfo":
+			fmt.Fprintf(w, `{"links":[{"rel":"http://nodeinfo.diaspora.software/ns/schema/2.0","href":"%s/nodeinfo"}]}`, srv.URL)
+		case "/nodeinfo":
+			fmt.Fprint(w, `{"software":{"name":"mastodon"},"protocols":["activitypub"]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// TestSubscribe_NewFeed_Social tests that a new feed is tagged with the social
+// account that publishes it, and an ordinary feed is not.
+func TestSubscribe_NewFeed_Social(t *testing.T) {
+	srv := newFeedServer(t)
+	host := strings.Split(srv.Listener.Addr().String(), ":")[0]
+
+	tests := []struct {
+		name         string
+		path         string
+		wantPlatform *string
+		wantHandle   *string
+	}{
+		{"social account feed", "/@alice.rss", strPtr("mastodon"), strPtr("@alice@" + host)},
+		{"ordinary feed", "/blog.xml", nil, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockFeedRepo := new(MockFeedRepository)
+			mockSubRepo := new(MockFeedSubscriptionRepository)
+			service := &feedService{
+				feedRepo:         mockFeedRepo,
+				subscriptionRepo: mockSubRepo,
+				httpClient:       srv.Client(),
+			}
+
+			ctx := context.Background()
+			userID := uuid.New()
+			feedURL := srv.URL + tt.path
+
+			mockSubRepo.On("CountByUserID", ctx, userID).Return(0, nil)
+			mockFeedRepo.On("GetByURL", ctx, feedURL).Return(nil, nil)
+			mockFeedRepo.On("Create", ctx, mock.Anything).Return(nil)
+			mockSubRepo.On("Create", ctx, mock.Anything).Return(nil)
+
+			result, err := service.Subscribe(ctx, userID, feedURL)
+
+			assert.NoError(t, err)
+			assert.True(t, result.IsNewFeed)
+			assert.Equal(t, tt.wantPlatform, result.Feed.SocialPlatform)
+			assert.Equal(t, tt.wantHandle, result.Feed.SocialHandle)
+			mockFeedRepo.AssertExpectations(t)
+		})
+	}
+}
+
+// TestSubscribe_ExistingFeed_TagsSocial tests that a feed created before social
+// tagging existed is tagged when someone next subscribes to it.
+func TestSubscribe_ExistingFeed_TagsSocial(t *testing.T) {
+	srv := newFeedServer(t)
+	mockFeedRepo := new(MockFeedRepository)
+	mockSubRepo := new(MockFeedSubscriptionRepository)
+	service := &feedService{feedRepo: mockFeedRepo, subscriptionRepo: mockSubRepo, httpClient: srv.Client()}
+
+	ctx := context.Background()
+	userID := uuid.New()
+	existingFeed := &models.Feed{ID: uuid.New(), FeedURL: srv.URL + "/@alice.rss", Status: models.FeedStatusActive}
+
+	mockSubRepo.On("CountByUserID", ctx, userID).Return(0, nil)
+	mockFeedRepo.On("GetByURL", ctx, existingFeed.FeedURL).Return(existingFeed, nil)
+	mockSubRepo.On("GetByUserAndFeed", ctx, userID, existingFeed.ID).Return(nil, nil)
+	mockFeedRepo.On("Update", ctx, mock.MatchedBy(func(f *models.Feed) bool {
+		return f.ID == existingFeed.ID && f.IsSocial() && *f.SocialPlatform == "mastodon"
+	})).Return(nil)
+	mockSubRepo.On("Create", ctx, mock.Anything).Return(nil)
+
+	result, err := service.Subscribe(ctx, userID, existingFeed.FeedURL)
+
+	assert.NoError(t, err)
+	assert.False(t, result.IsNewFeed)
+	assert.True(t, result.Feed.IsSocial())
+	mockFeedRepo.AssertExpectations(t)
+}
+
+func strPtr(s string) *string { return &s }
 
 // TestSubscribe_ExistingFeed tests subscribing to an existing feed
 func TestSubscribe_ExistingFeed_Success(t *testing.T) {

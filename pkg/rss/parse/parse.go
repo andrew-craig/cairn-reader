@@ -38,6 +38,15 @@ type Item struct {
 	Description string
 	// Content is <content:encoded> when present, otherwise Description.
 	Content string
+	// Images are pictures attached to the entry outside its HTML body
+	// (<media:content> or image enclosures), as social feeds publish them.
+	Images []Image
+}
+
+// Image is a picture attached to a feed entry.
+type Image struct {
+	URL string
+	Alt string
 }
 
 // ParseBytes parses an RSS/Atom feed from a byte slice.
@@ -93,8 +102,40 @@ func convertItem(gi *gofeed.Item) Item {
 		PublishedAt: resolvePublishedAt(gi),
 		Description: gi.Description,
 		Content:     content,
+		Images:      resolveImages(gi),
 	}
 	return item
+}
+
+// resolveImages collects the entry's attached images: <media:content> elements
+// marked as images (alt text from <media:description>), then image enclosures.
+func resolveImages(gi *gofeed.Item) []Image {
+	var images []Image
+	seen := make(map[string]bool)
+	add := func(url, alt string) {
+		if url == "" || seen[url] {
+			return
+		}
+		seen[url] = true
+		images = append(images, Image{URL: url, Alt: strings.TrimSpace(alt)})
+	}
+
+	for _, m := range gi.Extensions["media"]["content"] {
+		if m.Attrs["medium"] != "image" && !strings.HasPrefix(m.Attrs["type"], "image/") {
+			continue
+		}
+		var alt string
+		if d := m.Children["description"]; len(d) > 0 {
+			alt = d[0].Value
+		}
+		add(m.Attrs["url"], alt)
+	}
+	for _, e := range gi.Enclosures {
+		if e != nil && strings.HasPrefix(e.Type, "image/") {
+			add(e.URL, "")
+		}
+	}
+	return images
 }
 
 // resolveAuthor extracts a display-name author using this priority chain:

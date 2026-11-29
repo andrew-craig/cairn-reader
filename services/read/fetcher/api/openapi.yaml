@@ -448,6 +448,24 @@ components:
         subscribed_at:
           type: string
           format: date-time
+        social:
+          $ref: '#/components/schemas/SocialAccount'
+
+    SocialAccount:
+      type: object
+      description: >
+        The social account that publishes the feed (omitted for ordinary feeds).
+        Set when the feed is first created: an ActivityPub server's per-account
+        feed, or a Bluesky profile feed.
+      properties:
+        platform:
+          type: string
+          description: The server software's NodeInfo name (e.g. "mastodon"), or "bluesky"
+          example: mastodon
+        handle:
+          type: string
+          description: '"@user@host", or "@handle" for Bluesky; empty when unknown (a Bluesky feed addressed by DID)'
+          example: '@alice@mastodon.social'
 
     ListFeedSubscriptionsResponse:
       type: object

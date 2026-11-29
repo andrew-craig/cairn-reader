@@ -45,8 +45,9 @@ func (h *DetectionHandler) DetectURL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Create context with 10s timeout
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	// Create context with 20s timeout: a social handle takes several requests
+	// (WebFinger, profile page, feed, NodeInfo)
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 
 	// Detect URL type
@@ -62,9 +63,10 @@ func (h *DetectionHandler) DetectURL(w http.ResponseWriter, r *http.Request) {
 
 	// Convert to response DTO
 	response := &dto.DetectURLResponse{
-		URL:   result.URL,
-		Type:  string(result.Type),
-		Title: result.Title,
+		URL:    result.URL,
+		Type:   string(result.Type),
+		Title:  result.Title,
+		Social: result.Social,
 	}
 
 	api.WriteSuccess(w, http.StatusOK, response, "v1")

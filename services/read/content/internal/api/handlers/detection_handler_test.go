@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andrew-craig/cairn-reader/pkg/rss/social"
 	"github.com/andrew-craig/cairn-reader/services/read/content/internal/api/dto"
 	"github.com/andrew-craig/cairn-reader/services/read/content/internal/service"
 	"github.com/stretchr/testify/assert"
@@ -76,6 +77,55 @@ func TestDetectURL_Feed(t *testing.T) {
 	assert.Equal(t, "Example Blog", *envelope.Data.Title)
 
 	mockDetector.AssertExpectations(t)
+}
+
+// TestDetectURL_SocialHandle tests that a social handle passes validation and
+// the resolved feed's social identity is returned
+func TestDetectURL_SocialHandle(t *testing.T) {
+	mockDetector := new(MockURLDetector)
+	handler := NewDetectionHandler(mockDetector)
+
+	title := "Alice"
+	mockDetector.On("DetectURL", mock.Anything, "@alice@mastodon.social").
+		Return(&service.URLDetectionResult{
+			URL:    "https://mastodon.social/@alice.rss",
+			Type:   service.URLTypeFeed,
+			Title:  &title,
+			Social: &social.Identity{Platform: "mastodon", Handle: "@alice@mastodon.social"},
+		}, nil)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/content/detect",
+		strings.NewReader(`{"url":"@alice@mastodon.social"}`))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+
+	handler.DetectURL(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	var envelope struct {
+		Data map[string]any `json:"data"`
+	}
+	assert.NoError(t, json.NewDecoder(w.Body).Decode(&envelope))
+	assert.Equal(t, "https://mastodon.social/@alice.rss", envelope.Data["url"])
+	assert.Equal(t, "feed", envelope.Data["type"])
+	assert.Equal(t, map[string]any{"platform": "mastodon", "handle": "@alice@mastodon.social"}, envelope.Data["social"])
+	mockDetector.AssertExpectations(t)
+}
+
+// TestDetectURL_NotURLOrHandle tests that input that is neither a URL nor a
+// social handle fails validation
+func TestDetectURL_NotURLOrHandle(t *testing.T) {
+	mockDetector := new(MockURLDetector)
+	handler := NewDetectionHandler(mockDetector)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/content/detect", strings.NewReader(`{"url":"not a url"}`))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+
+	handler.DetectURL(w, req)
+
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	mockDetector.AssertNotCalled(t, "DetectURL", mock.Anything, mock.Anything)
 }
 
 // TestDetectURL_Page tests successful page detection

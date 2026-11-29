@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -11,6 +13,9 @@ import (
 
 	"github.com/andrew-craig/cairn-reader/pkg/rss/fetch"
 	"github.com/andrew-craig/cairn-reader/pkg/rss/fetch/fetchtest"
+	"github.com/andrew-craig/cairn-reader/pkg/rss/social"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestNewURLDetector_UsesGuardedDialer proves the detector's HTTP client is
@@ -662,5 +667,103 @@ func TestExtractFeedLinks_DeepNestingIsBounded(t *testing.T) {
 
 	if len(feeds) != 0 {
 		t.Errorf("extractFeedLinks() = %v, want no feeds (link past depth bound should not be found)", feeds)
+	}
+}
+
+// socialWeb fakes the hosts a social lookup touches: an ActivityPub server at
+// example.com (WebFinger, NodeInfo, a profile page and a feed for alice),
+// bsky.app, and blog.example.com, which has an /@alice page but is no social
+// server. withAlternate controls whether alice's profile page links its feed.
+func socialWeb(t *testing.T, withAlternate bool) *http.Client {
+	t.Helper()
+	const rss = `<?xml version="1.0"?><rss version="2.0"><channel><title>%s</title><link>https://%s</link></channel></rss>`
+
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Host + r.URL.Path {
+		case "example.com/.well-known/webfinger":
+			if r.URL.Query().Get("resource") != "acct:alice@example.com" {
+				http.NotFound(w, r)
+				return
+			}
+			fmt.Fprint(w, `{"links":[{"rel":"http://webfinger.net/rel/profile-page","type":"text/html","href":"https://example.com/@alice"}]}`)
+		case "example.com/.well-known/nodeinfo":
+			fmt.Fprint(w, `{"links":[{"rel":"http://nodeinfo.diaspora.software/ns/schema/2.0","href":"https://example.com/nodeinfo/2.0"}]}`)
+		case "example.com/nodeinfo/2.0":
+			fmt.Fprint(w, `{"software":{"name":"mastodon"},"protocols":["activitypub"]}`)
+		case "example.com/@alice":
+			w.Header().Set("Content-Type", "text/html")
+			link := ""
+			if withAlternate {
+				link = `<link rel="alternate" type="application/rss+xml" href="https://example.com/@alice.rss">`
+			}
+			fmt.Fprintf(w, `<html><head><title>Alice</title>%s</head><body></body></html>`, link)
+		case "example.com/@alice.rss":
+			w.Header().Set("Content-Type", "application/rss+xml")
+			fmt.Fprintf(w, rss, "Alice", "example.com/@alice")
+		case "bsky.app/profile/alice.bsky.social/rss":
+			w.Header().Set("Content-Type", "application/rss+xml")
+			fmt.Fprintf(w, rss, "@alice.bsky.social - Alice", "bsky.app/profile/alice.bsky.social")
+		case "blog.example.com/@alice":
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(w, `<html><head><title>Alice's blog</title></head></html>`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	// Send every host to the fake server.
+	transport := srv.Client().Transport.(*http.Transport).Clone()
+	transport.TLSClientConfig.InsecureSkipVerify = true
+	transport.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, srv.Listener.Addr().String())
+	}
+	return &http.Client{Transport: transport, Timeout: 5 * time.Second}
+}
+
+func TestDetectURL_Social(t *testing.T) {
+	alice := &social.Identity{Platform: "mastodon", Handle: "@alice@example.com"}
+
+	tests := []struct {
+		name          string
+		input         string
+		withAlternate bool
+		wantType      URLType
+		wantURL       string
+		wantTitle     string
+		wantSocial    *social.Identity
+	}{
+		{"fediverse handle", "@alice@example.com", true, URLTypeFeed, "https://example.com/@alice.rss", "Alice", alice},
+		{"handle without leading @", "alice@example.com", true, URLTypeFeed, "https://example.com/@alice.rss", "Alice", alice},
+		{"profile URL", "https://example.com/@alice", true, URLTypeFeed, "https://example.com/@alice.rss", "Alice", alice},
+		{"profile page without feed link", "https://example.com/@alice", false, URLTypeFeed, "https://example.com/@alice.rss", "Alice", alice},
+		{"bluesky handle", "@alice.bsky.social", false, URLTypeFeed,
+			"https://bsky.app/profile/alice.bsky.social/rss", "@alice.bsky.social - Alice",
+			&social.Identity{Platform: "bluesky", Handle: "@alice.bsky.social"}},
+		{"bluesky profile URL", "https://bsky.app/profile/alice.bsky.social", false, URLTypeFeed,
+			"https://bsky.app/profile/alice.bsky.social/rss", "@alice.bsky.social - Alice",
+			&social.Identity{Platform: "bluesky", Handle: "@alice.bsky.social"}},
+		{"unknown handle", "@bob@example.com", true, URLTypeUnknown, "@bob@example.com", "", nil},
+		{"unknown bluesky handle", "@nobody.bsky.social", true, URLTypeUnknown, "@nobody.bsky.social", "", nil},
+		{"non-social /@ page is an ordinary page", "https://blog.example.com/@alice", true, URLTypePage,
+			"https://blog.example.com/@alice", "Alice's blog", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			detector := &urlDetectorImpl{httpClient: socialWeb(t, tt.withAlternate)}
+
+			result, err := detector.DetectURL(context.Background(), tt.input)
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantType, result.Type)
+			assert.Equal(t, tt.wantURL, result.URL)
+			assert.Equal(t, tt.wantSocial, result.Social)
+			if tt.wantTitle == "" {
+				assert.Nil(t, result.Title)
+			} else {
+				require.NotNil(t, result.Title)
+				assert.Equal(t, tt.wantTitle, *result.Title)
+			}
+		})
 	}
 }

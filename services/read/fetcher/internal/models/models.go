@@ -65,9 +65,19 @@ type Feed struct {
 	LastErrorAt          *time.Time `json:"last_error_at,omitempty"`
 	LastErrorMessage     *string    `json:"last_error_message,omitempty"`
 
+	// Social account that publishes the feed; both nil for ordinary feeds.
+	// SocialHandle can be nil on a social feed (a Bluesky feed addressed by DID).
+	SocialPlatform *string `json:"social_platform,omitempty"`
+	SocialHandle   *string `json:"social_handle,omitempty"`
+
 	// Timestamps
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// IsSocial reports whether the feed is published by a social account.
+func (f *Feed) IsSocial() bool {
+	return f.SocialPlatform != nil
 }
 
 // FeedSubscription represents a user's subscription to a feed

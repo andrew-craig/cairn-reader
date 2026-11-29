@@ -170,3 +170,44 @@ func TestParseBytes_PublishedAtFallback(t *testing.T) {
 	want := time.Date(2024, 6, 15, 12, 0, 0, 0, time.UTC)
 	assert.Equal(t, want, *item.PublishedAt)
 }
+
+// A Mastodon-style item: no title, the post in <description>, and pictures
+// attached as <media:content> with alt text instead of inside the HTML.
+const socialFeed = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>Alice</title>
+    <link>https://social.example/@alice</link>
+    <item>
+      <guid isPermaLink="true">https://social.example/@alice/1</guid>
+      <link>https://social.example/@alice/1</link>
+      <description>&lt;p&gt;Look at this&lt;/p&gt;</description>
+      <media:content url="https://files.example/a.jpg" type="image/jpeg" medium="image">
+        <media:description type="plain">A cat</media:description>
+      </media:content>
+      <media:content url="https://files.example/b.mp4" type="video/mp4" medium="video"/>
+      <media:content url="https://files.example/a.jpg" type="image/jpeg" medium="image"/>
+      <enclosure url="https://files.example/c.png" type="image/png" length="1"/>
+    </item>
+  </channel>
+</rss>`
+
+func TestParseBytes_Images(t *testing.T) {
+	feed, err := parse.ParseBytes([]byte(socialFeed))
+	require.NoError(t, err)
+	require.Len(t, feed.Items, 1)
+
+	item := feed.Items[0]
+	assert.Empty(t, item.Title)
+	assert.Equal(t, "<p>Look at this</p>", item.Description)
+	assert.Equal(t, []parse.Image{
+		{URL: "https://files.example/a.jpg", Alt: "A cat"},
+		{URL: "https://files.example/c.png"},
+	}, item.Images, "images only, deduplicated, media:content before enclosures")
+}
+
+func TestParseBytes_NoImages(t *testing.T) {
+	feed, err := parse.ParseBytes([]byte(rss2Feed))
+	require.NoError(t, err)
+	assert.Nil(t, feed.Items[0].Images)
+}

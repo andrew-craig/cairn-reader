@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/andrew-craig/cairn-reader/pkg/rss/fetch"
+	"github.com/andrew-craig/cairn-reader/pkg/rss/social"
 	"github.com/andrew-craig/cairn-reader/services/read/fetcher/internal/models"
 	"github.com/andrew-craig/cairn-reader/services/read/fetcher/internal/repository"
 	"github.com/andrew-craig/cairn-reader/services/read/fetcher/internal/scheduler"
@@ -120,7 +121,7 @@ func (f *FeedFetcher) ProcessFeed(ctx context.Context, feed *models.Feed) error 
 	// Process feed items
 	newItemsCount := 0
 	for _, item := range parsedFeed.Items {
-		isNew, err := f.processFeedItem(ctx, feed.ID, item)
+		isNew, err := f.processFeedItem(ctx, feed, item)
 		if err != nil {
 			slog.Error("failed to process feed item",
 				slog.String("item_guid", item.GUID),
@@ -159,7 +160,9 @@ func (f *FeedFetcher) ProcessFeed(ctx context.Context, feed *models.Feed) error 
 }
 
 // processFeedItem processes a single feed item
-func (f *FeedFetcher) processFeedItem(ctx context.Context, feedID uuid.UUID, item *ParsedItem) (bool, error) {
+func (f *FeedFetcher) processFeedItem(ctx context.Context, feed *models.Feed, item *ParsedItem) (bool, error) {
+	feedID := feed.ID
+
 	// Check if item already exists using feed_id + item_guid
 	existingItem, err := f.feedItemRepo.GetByFeedAndGUID(ctx, feedID, item.GUID)
 	if err != nil {
@@ -169,6 +172,20 @@ func (f *FeedFetcher) processFeedItem(ctx context.Context, feedID uuid.UUID, ite
 	// If item exists, skip it (we'll handle updates in a separate process)
 	if existingItem != nil {
 		return false, nil
+	}
+
+	// A social post is delivered from the feed itself (see ItemProcessor), so
+	// its stored description is the whole post with its attached images, and
+	// it gets a title made from its text since posts have none.
+	if feed.IsSocial() {
+		var handle string
+		if feed.SocialHandle != nil {
+			handle = *feed.SocialHandle
+		}
+		if item.Title == "" {
+			item.Title = social.PostTitle(item.Description, handle)
+		}
+		item.Description = social.PostHTML(item.Description, item.Images)
 	}
 
 	// Create new feed item with status 'pending'

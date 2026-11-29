@@ -117,8 +117,14 @@ paths:
       summary: Detect URL type
       description: |
         Determines if a URL is an RSS/Atom feed or a web page. This is a non-blocking operation
-        with a 10-second timeout. Used by mobile apps to provide smart URL submission (e.g.,
+        with a 20-second timeout. Used by mobile apps to provide smart URL submission (e.g.,
         showing "Add Feed" vs "Add" button).
+
+        Also accepts a social handle (`@user@host` or `user@host` for ActivityPub servers such
+        as Mastodon, `@name.bsky.social` for Bluesky). A handle, or a social profile URL
+        (`https://host/@user`, `https://bsky.app/profile/{handle}`), resolves to the account's
+        feed: type `feed` with `social` set. An unresolvable handle is `unknown`; a profile URL
+        with no social feed is detected as an ordinary URL.
       operationId: detectURL
       security:
         - BearerAuth: []
@@ -1968,8 +1974,8 @@ components:
       properties:
         url:
           type: string
-          format: uri
-          description: URL to detect type for
+          description: URL to detect type for, or a social handle
+          example: '@alice@mastodon.social'
 
     DetectURLResponse:
       type: object
@@ -1988,6 +1994,22 @@ components:
           type: string
           nullable: true
           description: Feed or page title if detected, null otherwise
+        social:
+          $ref: '#/components/schemas/SocialIdentity'
+
+    SocialIdentity:
+      type: object
+      description: >
+        The social account that publishes a feed (omitted for ordinary feeds and pages).
+      properties:
+        platform:
+          type: string
+          description: The server software's NodeInfo name (e.g. "mastodon"), or "bluesky"
+          example: mastodon
+        handle:
+          type: string
+          description: '"@user@host", or "@handle" for Bluesky; empty when unknown (a Bluesky feed addressed by DID)'
+          example: '@alice@mastodon.social'
 
     DiscoverFeedRequest:
       type: object
@@ -2255,7 +2277,10 @@ components:
           description: Where this source's new items are delivered
         rss_data:
           type: object
-          description: Present for type rss (feed_id is the key for the list endpoint)
+          description: >
+            Present for type rss (feed_id is the key for the list endpoint). Its `social`
+            (a SocialIdentity) is set when the feed is published by a social account; clients
+            list those under Social rather than RSS.
         email_data:
           type: object
           description: Present for type email (id is the sender ID, the key for the list endpoint)

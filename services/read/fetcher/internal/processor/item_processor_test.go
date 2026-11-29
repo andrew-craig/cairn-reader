@@ -197,6 +197,18 @@ func (m *mockOutboxRepo) GetMetrics(ctx context.Context) (*repository.OutboxMetr
 	return args.Get(0).(*repository.OutboxMetrics), args.Error(1)
 }
 
+// stubFeeds returns the same feed for every ID: an ordinary feed unless
+// platform is set.
+type stubFeeds struct{ platform string }
+
+func (s stubFeeds) GetByID(_ context.Context, id uuid.UUID) (*models.Feed, error) {
+	feed := &models.Feed{ID: id}
+	if s.platform != "" {
+		feed.SocialPlatform = &s.platform
+	}
+	return feed, nil
+}
+
 // sentinelRawHTML deliberately includes <meta> and class attributes — both
 // stripped by bluemonday's UGCPolicy. If they survive into the outbox payload,
 // the fetcher is no longer sanitizing.
@@ -226,7 +238,7 @@ func newProcessorWithStubServer(t *testing.T) (*ItemProcessor, *mockFeedItemRepo
 	}))
 	t.Cleanup(srv.Close)
 
-	p := NewItemProcessor(DefaultItemProcessorConfig(), feedItemRepo, subRepo, outboxRepo)
+	p := NewItemProcessor(DefaultItemProcessorConfig(), stubFeeds{}, feedItemRepo, subRepo, outboxRepo)
 	return p, feedItemRepo, subRepo, outboxRepo, srv
 }
 
@@ -332,7 +344,7 @@ func TestItemProcessor_FetchFailureFallsBackToDescription(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	p := NewItemProcessor(DefaultItemProcessorConfig(), feedItemRepo, subRepo, outboxRepo)
+	p := NewItemProcessor(DefaultItemProcessorConfig(), stubFeeds{}, feedItemRepo, subRepo, outboxRepo)
 
 	desc := "<p>fallback description from RSS</p>"
 	feedID := uuid.New()
@@ -360,6 +372,49 @@ func TestItemProcessor_FetchFailureFallsBackToDescription(t *testing.T) {
 	require.NoError(t, p.processItem(fetchtest.AllowLoopback(context.Background()), item))
 	require.NotNil(t, capturedOutbox)
 	assert.Equal(t, desc, capturedOutbox.ContentPayload.RawHTML)
+}
+
+// A social post is delivered from its feed description; the post's page (a
+// JavaScript app) is never fetched.
+func TestItemProcessor_SocialPostUsesDescription(t *testing.T) {
+	feedItemRepo := new(mockFeedItemRepo)
+	subRepo := new(mockSubscriptionRepo)
+	outboxRepo := new(mockOutboxRepo)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		t.Error("social post page must not be fetched")
+	}))
+	t.Cleanup(srv.Close)
+
+	p := NewItemProcessor(DefaultItemProcessorConfig(), stubFeeds{platform: "mastodon"}, feedItemRepo, subRepo, outboxRepo)
+
+	desc := `<p>Hello</p><p><img src="https://files.example/a.jpg" alt=""></p>`
+	feedID := uuid.New()
+	itemID := uuid.New()
+	item := &models.FeedItem{
+		ID:               itemID,
+		FeedID:           feedID,
+		ItemURL:          srv.URL + "/@alice/1",
+		Description:      &desc,
+		ProcessingStatus: models.ProcessingStatusPending,
+		DiscoveredAt:     time.Now(),
+	}
+
+	subRepo.On("GetByFeedID", mock.Anything, feedID).Return([]*models.FeedSubscription{
+		{ID: uuid.New(), UserID: uuid.New(), FeedID: feedID},
+	}, nil).Once()
+
+	var capturedOutbox *models.ContentOutbox
+	outboxRepo.On("Create", mock.Anything, mock.AnythingOfType("*models.ContentOutbox")).
+		Run(func(args mock.Arguments) { capturedOutbox = args.Get(1).(*models.ContentOutbox) }).
+		Return(nil).Once()
+	feedItemRepo.On("UpdateProcessingStatus", mock.Anything, itemID, models.ProcessingStatusCompleted,
+		(*string)(nil), (*uuid.UUID)(nil), mock.AnythingOfType("*time.Time")).Return(nil).Once()
+
+	require.NoError(t, p.processItem(fetchtest.AllowLoopback(context.Background()), item))
+	require.NotNil(t, capturedOutbox)
+	assert.Equal(t, desc, capturedOutbox.ContentPayload.RawHTML)
+	assert.Equal(t, srv.URL+"/@alice/1", capturedOutbox.ContentPayload.SourceURL)
 }
 
 // A user who subscribes after an item was published must not receive that
@@ -454,7 +509,7 @@ func TestItemProcessor_FetchRejectsOversizedBody(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	cfg := DefaultItemProcessorConfig()
-	p := NewItemProcessor(cfg, feedItemRepo, subRepo, outboxRepo)
+	p := NewItemProcessor(cfg, stubFeeds{}, feedItemRepo, subRepo, outboxRepo)
 
 	_, err := p.fetchArticleContent(fetchtest.AllowLoopback(context.Background()), srv.URL+"/big")
 	require.Error(t, err)
@@ -479,7 +534,7 @@ func TestItemProcessor_FetchAcceptsBodyAtExactCap(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	p := NewItemProcessor(cfg, feedItemRepo, subRepo, outboxRepo)
+	p := NewItemProcessor(cfg, stubFeeds{}, feedItemRepo, subRepo, outboxRepo)
 	got, err := p.fetchArticleContent(fetchtest.AllowLoopback(context.Background()), srv.URL+"/exact")
 	require.NoError(t, err)
 	assert.Equal(t, int64(len(got)), cfg.MaxContentSize)

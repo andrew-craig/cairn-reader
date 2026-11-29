@@ -75,7 +75,7 @@ func main() {
 	tierManager := scheduler.NewTierManager(cfg.TierManager, feedRepo)
 
 	// Initialize item processor
-	itemProcessor := processor.NewItemProcessor(cfg.ItemProcessor, feedItemRepo, subscriptionRepo, outboxRepo)
+	itemProcessor := processor.NewItemProcessor(cfg.ItemProcessor, feedRepo, feedItemRepo, subscriptionRepo, outboxRepo)
 
 	// Initialize content extraction job
 	contentExtractionJob := jobs.NewContentExtractionJob(cfg.ContentExtraction, itemProcessor)

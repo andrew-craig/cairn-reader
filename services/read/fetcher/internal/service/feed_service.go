@@ -9,6 +9,7 @@ import (
 
 	"github.com/andrew-craig/cairn-reader/pkg/rss/fetch"
 	"github.com/andrew-craig/cairn-reader/pkg/rss/parse"
+	"github.com/andrew-craig/cairn-reader/pkg/rss/social"
 	"github.com/andrew-craig/cairn-reader/services/read/fetcher/internal/models"
 	"github.com/andrew-craig/cairn-reader/services/read/fetcher/internal/repository"
 	"github.com/google/uuid"
@@ -115,6 +116,13 @@ func (s *feedService) Subscribe(ctx context.Context, userID uuid.UUID, feedURL s
 		}
 
 		feed = existingFeed
+		// Feeds created before social tagging existed are tagged when next
+		// subscribed to.
+		if !feed.IsSocial() && s.tagSocial(ctx, feed) {
+			if err := s.feedRepo.Update(ctx, feed); err != nil {
+				return nil, fmt.Errorf("failed to tag social feed: %w", err)
+			}
+		}
 	} else {
 		// New feed - validate and extract metadata
 		metadata, err := s.ValidateAndExtractFeedMetadata(ctx, feedURL)
@@ -134,6 +142,8 @@ func (s *feedService) Subscribe(ctx context.Context, userID uuid.UUID, feedURL s
 			Status:               models.FeedStatusActive,
 			ConsecutiveErrorDays: 0,
 		}
+
+		s.tagSocial(ctx, feed)
 
 		if err := s.feedRepo.Create(ctx, feed); err != nil {
 			return nil, fmt.Errorf("failed to create feed: %w", err)
@@ -158,6 +168,21 @@ func (s *feedService) Subscribe(ctx context.Context, userID uuid.UUID, feedURL s
 		Feed:         feed,
 		IsNewFeed:    isNewFeed,
 	}, nil
+}
+
+// tagSocial sets the feed's social account when it is published by one, and
+// reports whether it did. A feed is shared by every subscriber, so it is
+// classified here, never from what a client claims about it.
+func (s *feedService) tagSocial(ctx context.Context, feed *models.Feed) bool {
+	id := social.Classify(ctx, s.httpClient, feed.FeedURL)
+	if id == nil {
+		return false
+	}
+	feed.SocialPlatform = &id.Platform
+	if id.Handle != "" {
+		feed.SocialHandle = &id.Handle
+	}
+	return true
 }
 
 // Unsubscribe unsubscribes a user from a feed

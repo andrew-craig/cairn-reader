@@ -66,12 +66,14 @@ func (r *feedRepository) Create(ctx context.Context, feed *models.Feed) error {
 			id, feed_url, title, description, site_url,
 			polling_tier, last_fetched_at, last_published_at, next_poll_at,
 			status, consecutive_error_days, last_error_at, last_error_message,
+			social_platform, social_handle,
 			created_at, updated_at
 		) VALUES (
 			$1, $2, $3, $4, $5,
 			$6, $7, $8, $9,
 			$10, $11, $12, $13,
-			$14, $15
+			$14, $15,
+			$16, $17
 		)
 	`
 
@@ -93,6 +95,7 @@ func (r *feedRepository) Create(ctx context.Context, feed *models.Feed) error {
 		feed.ID, feed.FeedURL, feed.Title, feed.Description, feed.SiteURL,
 		feed.PollingTier, feed.LastFetchedAt, feed.LastPublishedAt, feed.NextPollAt,
 		feed.Status, feed.ConsecutiveErrorDays, feed.LastErrorAt, feed.LastErrorMessage,
+		feed.SocialPlatform, feed.SocialHandle,
 		feed.CreatedAt, feed.UpdatedAt,
 	)
 
@@ -110,6 +113,7 @@ func (r *feedRepository) GetByID(ctx context.Context, id uuid.UUID) (*models.Fee
 			id, feed_url, title, description, site_url,
 			polling_tier, last_fetched_at, last_published_at, next_poll_at,
 			status, consecutive_error_days, last_error_at, last_error_message,
+			social_platform, social_handle,
 			created_at, updated_at
 		FROM feeds
 		WHERE id = $1
@@ -120,6 +124,7 @@ func (r *feedRepository) GetByID(ctx context.Context, id uuid.UUID) (*models.Fee
 		&feed.ID, &feed.FeedURL, &feed.Title, &feed.Description, &feed.SiteURL,
 		&feed.PollingTier, &feed.LastFetchedAt, &feed.LastPublishedAt, &feed.NextPollAt,
 		&feed.Status, &feed.ConsecutiveErrorDays, &feed.LastErrorAt, &feed.LastErrorMessage,
+		&feed.SocialPlatform, &feed.SocialHandle,
 		&feed.CreatedAt, &feed.UpdatedAt,
 	)
 
@@ -140,6 +145,7 @@ func (r *feedRepository) GetByURL(ctx context.Context, url string) (*models.Feed
 			id, feed_url, title, description, site_url,
 			polling_tier, last_fetched_at, last_published_at, next_poll_at,
 			status, consecutive_error_days, last_error_at, last_error_message,
+			social_platform, social_handle,
 			created_at, updated_at
 		FROM feeds
 		WHERE feed_url = $1
@@ -150,6 +156,7 @@ func (r *feedRepository) GetByURL(ctx context.Context, url string) (*models.Feed
 		&feed.ID, &feed.FeedURL, &feed.Title, &feed.Description, &feed.SiteURL,
 		&feed.PollingTier, &feed.LastFetchedAt, &feed.LastPublishedAt, &feed.NextPollAt,
 		&feed.Status, &feed.ConsecutiveErrorDays, &feed.LastErrorAt, &feed.LastErrorMessage,
+		&feed.SocialPlatform, &feed.SocialHandle,
 		&feed.CreatedAt, &feed.UpdatedAt,
 	)
 
@@ -180,7 +187,9 @@ func (r *feedRepository) Update(ctx context.Context, feed *models.Feed) error {
 			consecutive_error_days = $11,
 			last_error_at = $12,
 			last_error_message = $13,
-			updated_at = $14
+			social_platform = $14,
+			social_handle = $15,
+			updated_at = $16
 		WHERE id = $1
 	`
 
@@ -190,6 +199,7 @@ func (r *feedRepository) Update(ctx context.Context, feed *models.Feed) error {
 		feed.ID, feed.FeedURL, feed.Title, feed.Description, feed.SiteURL,
 		feed.PollingTier, feed.LastFetchedAt, feed.LastPublishedAt, feed.NextPollAt,
 		feed.Status, feed.ConsecutiveErrorDays, feed.LastErrorAt, feed.LastErrorMessage,
+		feed.SocialPlatform, feed.SocialHandle,
 		feed.UpdatedAt,
 	)
 
@@ -344,6 +354,7 @@ func (r *feedRepository) GetFeedsDueForPolling(ctx context.Context, limit int) (
 			feeds.id, feeds.feed_url, feeds.title, feeds.description, feeds.site_url,
 			feeds.polling_tier, feeds.last_fetched_at, feeds.last_published_at, feeds.next_poll_at,
 			feeds.status, feeds.consecutive_error_days, feeds.last_error_at, feeds.last_error_message,
+			feeds.social_platform, feeds.social_handle,
 			feeds.created_at, feeds.updated_at
 	`
 
@@ -360,6 +371,7 @@ func (r *feedRepository) GetFeedsDueForPolling(ctx context.Context, limit int) (
 			&feed.ID, &feed.FeedURL, &feed.Title, &feed.Description, &feed.SiteURL,
 			&feed.PollingTier, &feed.LastFetchedAt, &feed.LastPublishedAt, &feed.NextPollAt,
 			&feed.Status, &feed.ConsecutiveErrorDays, &feed.LastErrorAt, &feed.LastErrorMessage,
+			&feed.SocialPlatform, &feed.SocialHandle,
 			&feed.CreatedAt, &feed.UpdatedAt,
 		)
 		if err != nil {
@@ -382,6 +394,7 @@ func (r *feedRepository) GetFeedsForTierUpdate(ctx context.Context) ([]*models.F
 			id, feed_url, title, description, site_url,
 			polling_tier, last_fetched_at, last_published_at, next_poll_at,
 			status, consecutive_error_days, last_error_at, last_error_message,
+			social_platform, social_handle,
 			created_at, updated_at
 		FROM feeds
 		WHERE status = 'active'
@@ -401,6 +414,7 @@ func (r *feedRepository) GetFeedsForTierUpdate(ctx context.Context) ([]*models.F
 			&feed.ID, &feed.FeedURL, &feed.Title, &feed.Description, &feed.SiteURL,
 			&feed.PollingTier, &feed.LastFetchedAt, &feed.LastPublishedAt, &feed.NextPollAt,
 			&feed.Status, &feed.ConsecutiveErrorDays, &feed.LastErrorAt, &feed.LastErrorMessage,
+			&feed.SocialPlatform, &feed.SocialHandle,
 			&feed.CreatedAt, &feed.UpdatedAt,
 		)
 		if err != nil {
