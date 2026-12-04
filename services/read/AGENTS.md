@@ -323,7 +323,7 @@ consecutive_error_days INTEGER NOT NULL DEFAULT 0
 last_error_at          TIMESTAMP WITH TIME ZONE
 last_error_message     TEXT
 lease_expires_at       TIMESTAMP WITH TIME ZONE      -- Atomic-claim lease; set by GetFeedsDueForPolling, prevents two pollers claiming the same feed concurrently
-social_platform        TEXT                          -- Social account's platform (NodeInfo software name, or 'bluesky'); NULL for ordinary feeds. Set once at feed creation
+social_platform        TEXT                          -- Social account's platform (NodeInfo software name, or 'bluesky'); NULL for ordinary feeds. Set by the fetcher at feed creation, or when an untagged feed is next subscribed to
 social_handle          TEXT                          -- '@user@host' ('@handle' for Bluesky); NULL for ordinary feeds or when unknown
 created_at             TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 updated_at             TIMESTAMP WITH TIME ZONE DEFAULT NOW()
