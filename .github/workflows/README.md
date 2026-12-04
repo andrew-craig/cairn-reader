@@ -16,6 +16,7 @@ There is one workflow per image (`docker-build-<name>.yml`), each building from 
 | `docker-build-ingest-email.yml` | `cairn-ingest-email` | `services/read/email/Dockerfile` |
 | `docker-build-ingest-email-worker.yml` | `cairn-ingest-email-worker` | `services/read/email/Dockerfile.worker` |
 | `docker-build-web.yml` | `cairn-web` | `apps/web/Dockerfile` |
+| `docker-build-vault-init.yml` | `cairn-vault-init` | `infrastructure/docker/vault-init/Dockerfile` |
 | `docker-build-selfhost.yml` | `cairn-selfhost` | `infrastructure/docker/selfhost/Dockerfile` |
 
 **Triggers:**
@@ -24,7 +25,7 @@ There is one workflow per image (`docker-build-<name>.yml`), each building from 
 - Manual workflow dispatch
 
 **What they do:**
-- Build for `linux/arm64` only
+- Build for `linux/amd64` only, except `docker-build-selfhost.yml`, which builds `linux/arm64` only
 - Tag images with the branch name, PR number, semantic version (`1.2.3`, `1.2`, `1`), Git SHA, and `latest` on the default branch
 - Use the GitHub Actions cache (`type=gha`)
 
