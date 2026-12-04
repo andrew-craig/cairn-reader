@@ -3,6 +3,7 @@ package processor
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -198,10 +199,16 @@ func (m *mockOutboxRepo) GetMetrics(ctx context.Context) (*repository.OutboxMetr
 }
 
 // stubFeeds returns the same feed for every ID: an ordinary feed unless
-// platform is set.
-type stubFeeds struct{ platform string }
+// platform is set, or err when set.
+type stubFeeds struct {
+	platform string
+	err      error
+}
 
 func (s stubFeeds) GetByID(_ context.Context, id uuid.UUID) (*models.Feed, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
 	feed := &models.Feed{ID: id}
 	if s.platform != "" {
 		feed.SocialPlatform = &s.platform
@@ -415,6 +422,46 @@ func TestItemProcessor_SocialPostUsesDescription(t *testing.T) {
 	require.NotNil(t, capturedOutbox)
 	assert.Equal(t, desc, capturedOutbox.ContentPayload.RawHTML)
 	assert.Equal(t, srv.URL+"/@alice/1", capturedOutbox.ContentPayload.SourceURL)
+}
+
+// A failed feed lookup does not fail the item: it is processed as an ordinary
+// feed's item, fetching the article page.
+func TestItemProcessor_FeedLookupFailureFetchesTheArticle(t *testing.T) {
+	feedItemRepo := new(mockFeedItemRepo)
+	subRepo := new(mockSubscriptionRepo)
+	outboxRepo := new(mockOutboxRepo)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(sentinelRawHTML))
+	}))
+	t.Cleanup(srv.Close)
+
+	p := NewItemProcessor(DefaultItemProcessorConfig(), stubFeeds{err: errors.New("db down")}, feedItemRepo, subRepo, outboxRepo)
+
+	feedID := uuid.New()
+	itemID := uuid.New()
+	item := &models.FeedItem{
+		ID:               itemID,
+		FeedID:           feedID,
+		ItemURL:          srv.URL + "/article",
+		ProcessingStatus: models.ProcessingStatusPending,
+		DiscoveredAt:     time.Now(),
+	}
+
+	subRepo.On("GetByFeedID", mock.Anything, feedID).Return([]*models.FeedSubscription{
+		{ID: uuid.New(), UserID: uuid.New(), FeedID: feedID},
+	}, nil).Once()
+
+	var capturedOutbox *models.ContentOutbox
+	outboxRepo.On("Create", mock.Anything, mock.AnythingOfType("*models.ContentOutbox")).
+		Run(func(args mock.Arguments) { capturedOutbox = args.Get(1).(*models.ContentOutbox) }).
+		Return(nil).Once()
+	feedItemRepo.On("UpdateProcessingStatus", mock.Anything, itemID, models.ProcessingStatusCompleted,
+		(*string)(nil), (*uuid.UUID)(nil), mock.AnythingOfType("*time.Time")).Return(nil).Once()
+
+	require.NoError(t, p.processItem(fetchtest.AllowLoopback(context.Background()), item))
+	require.NotNil(t, capturedOutbox)
+	assert.Equal(t, sentinelRawHTML, capturedOutbox.ContentPayload.RawHTML)
 }
 
 // A user who subscribes after an item was published must not receive that

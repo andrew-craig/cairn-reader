@@ -58,7 +58,11 @@ export default function FeedSubscriptions({ kind }: { kind: keyof typeof KINDS }
     const feedId = sub.rss_data.feed_id;
 
     // Optimistic: remove immediately, restore on error.
-    setSubscriptions((prev) => prev.filter((s) => s.id !== sub.id));
+    let index = -1;
+    setSubscriptions((prev) => {
+      index = prev.findIndex((s) => s.id === sub.id);
+      return prev.filter((s) => s.id !== sub.id);
+    });
     setUnsubscribing((prev) => new Set(prev).add(sub.id));
     try {
       await ReadService.unsubscribeFromRSSFeed(feedId);
@@ -66,7 +70,7 @@ export default function FeedSubscriptions({ kind }: { kind: keyof typeof KINDS }
       // Restore the removed item in its original position.
       setSubscriptions((prev) => {
         const next = [...prev];
-        next.push(sub);
+        next.splice(index < 0 ? next.length : Math.min(index, next.length), 0, sub);
         return next;
       });
     } finally {

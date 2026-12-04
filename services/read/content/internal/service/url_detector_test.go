@@ -737,6 +737,8 @@ func TestDetectURL_Social(t *testing.T) {
 		{"handle without leading @", "alice@example.com", true, URLTypeFeed, "https://example.com/@alice.rss", "Alice", alice},
 		{"profile URL", "https://example.com/@alice", true, URLTypeFeed, "https://example.com/@alice.rss", "Alice", alice},
 		{"profile page without feed link", "https://example.com/@alice", false, URLTypeFeed, "https://example.com/@alice.rss", "Alice", alice},
+		{"profile URL with a query and fragment", "https://example.com/@alice/?tab=media#top", false, URLTypeFeed,
+			"https://example.com/@alice.rss", "Alice", alice},
 		{"bluesky handle", "@alice.bsky.social", false, URLTypeFeed,
 			"https://bsky.app/profile/alice.bsky.social/rss", "@alice.bsky.social - Alice",
 			&social.Identity{Platform: "bluesky", Handle: "@alice.bsky.social"}},

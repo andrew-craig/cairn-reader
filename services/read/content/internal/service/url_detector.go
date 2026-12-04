@@ -423,7 +423,16 @@ func (d *urlDetectorImpl) profileFeedCandidates(ctx context.Context, profileURL 
 		}
 	}
 
-	rss := strings.TrimSuffix(profileURL, "/") + ".rss"
+	u, err := url.Parse(profileURL)
+	if err != nil {
+		return candidates
+	}
+	// The feed hangs off the profile's path: a query or fragment
+	// (https://host/@alice?tab=media) is not part of it.
+	u.RawQuery, u.Fragment = "", ""
+	u.Path = strings.TrimSuffix(u.Path, "/") + ".rss"
+	u.RawPath = ""
+	rss := u.String()
 	for _, c := range candidates {
 		if c == rss {
 			return candidates

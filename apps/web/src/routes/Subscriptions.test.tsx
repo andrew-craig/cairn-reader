@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { UnifiedSubscription } from '@cairn/shared';
 import Rss from './Rss';
 import Social from './Social';
@@ -69,6 +70,30 @@ describe('subscription screens', () => {
     expect(screen.queryByText('Weekly Letter')).toBeNull();
     expect(screen.getByRole('group', { name: 'Destination for Alice' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Unsubscribe' })).toBeTruthy();
+  });
+
+  it('puts a feed back where it was when unsubscribing fails', async () => {
+    const second: UnifiedSubscription = {
+      ...rssSub,
+      id: 'sub-rss-2',
+      title: 'Lobsters',
+      rss_data: { feed_id: 'feed-9', feed_url: 'https://lobste.rs/rss' },
+    };
+    vi.mocked(ReadService.listAllSubscriptions).mockResolvedValue({
+      subscriptions: [rssSub, second],
+      total_count: 2,
+      failed_sources: [],
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(ReadService, 'unsubscribeFromRSSFeed').mockRejectedValue(new Error('boom'));
+    render(<Rss />);
+    await screen.findByText('Hacker News');
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Unsubscribe' })[0]);
+
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Unsubscribe' })).toHaveLength(2));
+    const titles = Array.from(document.querySelectorAll('.feeds__title')).map((el) => el.textContent);
+    expect(titles).toEqual(['Hacker News', 'Lobsters']);
   });
 
   it('Newsletters lists only senders, each with a toggle and no unsubscribe', async () => {

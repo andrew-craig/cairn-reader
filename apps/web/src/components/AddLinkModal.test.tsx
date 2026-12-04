@@ -47,11 +47,12 @@ describe('AddLinkModal dismissal during URL detection', () => {
   });
 
   it('a real submit in flight still blocks dismissal', async () => {
+    vi.spyOn(ReadService, 'detectURL').mockResolvedValue({ url: 'https://example.com', type: 'page', title: null });
     vi.spyOn(ReadService, 'addURL').mockReturnValue(new Promise(() => {}));
     const onClose = vi.fn();
     render(<AddLinkModal onClose={onClose} />);
     await userEvent.type(screen.getByLabelText('URL to add'), 'https://example.com');
-    await userEvent.click(screen.getByRole('button', { name: /^Add/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add' }));
     await screen.findByText('Adding…');
     await userEvent.keyboard('{Escape}');
     expect(onClose).not.toHaveBeenCalled();
@@ -84,6 +85,8 @@ describe('AddLinkModal dismissal during Find-feed', () => {
     const onClose = vi.fn();
     render(<AddLinkModal onClose={onClose} />);
     await userEvent.type(screen.getByLabelText('URL to add'), 'https://example.com');
+    // Find feed is offered once the URL has been detected.
+    await screen.findByRole('button', { name: 'Add' });
     await userEvent.click(screen.getByRole('button', { name: 'Find feed' }));
     await screen.findByText('Finding…');
     return onClose;
@@ -242,5 +245,27 @@ describe('AddLinkModal social handles', () => {
     await screen.findByRole('button', { name: 'Add Feed' });
 
     expect((screen.getByRole('radio', { name: 'Reads' }) as HTMLInputElement).checked).toBe(true);
+  });
+});
+
+describe('AddLinkModal before the detection debounce fires', () => {
+  beforeEach(() => vi.restoreAllMocks());
+
+  it('waits for detection instead of refusing a handle pressed straight away', async () => {
+    vi.spyOn(ReadService, 'detectURL').mockResolvedValue({
+      url: 'https://mastodon.social/@alice.rss',
+      type: 'feed',
+      title: 'Alice',
+      social: { platform: 'mastodon', handle: '@alice@mastodon.social' },
+    });
+    render(<AddLinkModal onClose={vi.fn()} />);
+
+    const input = screen.getByLabelText('URL to add');
+    await userEvent.type(input, '@alice@mastodon.social{Enter}');
+
+    // Enter during the debounce does nothing: Add reads Detecting… until the result lands.
+    expect(screen.queryByText("Couldn't find that account")).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Add Feed' })).toBeTruthy();
+    expect(screen.queryByText("Couldn't find that account")).toBeNull();
   });
 });

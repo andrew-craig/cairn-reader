@@ -208,9 +208,11 @@ func (p *ItemProcessor) processItem(ctx context.Context, item *models.FeedItem) 
 // post's own page is a JavaScript app with nothing to extract. Otherwise the
 // article page is fetched, falling back to the RSS description if that fails.
 func (p *ItemProcessor) articleHTML(ctx context.Context, item *models.FeedItem) (string, error) {
+	// A failed lookup is not worth failing the item for: treat the feed as an
+	// ordinary one, whose fetch falls back to the description anyway.
 	feed, err := p.feeds.GetByID(ctx, item.FeedID)
 	if err != nil {
-		return "", fmt.Errorf("failed to get feed: %w", err)
+		slog.Warn("Failed to get feed, treating it as non-social", "feed_id", item.FeedID, "error", err)
 	}
 
 	var fetchErr error

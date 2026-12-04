@@ -79,13 +79,16 @@ export default function AddLinkModal({ onClose, onSuccess, closing = false }: Ad
     setFeedList('reads');
     const handle = isSocialHandle(url);
     if (!url.trim() || !(handle || isValidUrl(url))) {
+      setDetecting(false);
       return;
     }
     // A handle goes to detection as typed; detection resolves it to a feed.
     const target = handle ? url.trim() : normalizeUrl(url);
+    // Detecting from the edit on, not from when the debounce fires: until then
+    // there is no result, so Add (and Enter) must wait rather than act on none.
+    setDetecting(true);
 
     const runDetect = async () => {
-      setDetecting(true);
       try {
         const result = await ReadService.detectURL(target);
         if (!run.cancelled) {
