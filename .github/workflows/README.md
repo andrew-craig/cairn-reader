@@ -16,6 +16,7 @@ There is one workflow per image (`docker-build-<name>.yml`), each building from 
 | `docker-build-ingest-email.yml` | `cairn-ingest-email` | `services/read/email/Dockerfile` |
 | `docker-build-ingest-email-worker.yml` | `cairn-ingest-email-worker` | `services/read/email/Dockerfile.worker` |
 | `docker-build-web.yml` | `cairn-web` | `apps/web/Dockerfile` |
+| `docker-build-vault-init.yml` | `cairn-vault-init` | `infrastructure/docker/vault-init/Dockerfile` |
 | `docker-build-selfhost.yml` | `cairn-selfhost` | `infrastructure/docker/selfhost/Dockerfile` |
 
 **Triggers:**
@@ -24,7 +25,7 @@ There is one workflow per image (`docker-build-<name>.yml`), each building from 
 - Manual workflow dispatch
 
 **What they do:**
-- Build for `linux/arm64` only
+- Build for `linux/amd64` only, except `docker-build-selfhost.yml`, which builds `linux/arm64` only
 - Tag images with the branch name, PR number, semantic version (`1.2.3`, `1.2`, `1`), Git SHA, and `latest` on the default branch
 - Use the GitHub Actions cache (`type=gha`)
 
@@ -36,6 +37,10 @@ The prod stack (`infrastructure/docker/prod/docker-compose.yml`) pulls these ima
 - `web-checks.yml` (Web App Checks): `tsc`, ESLint and Vitest for `apps/web` and `apps/shared`
 - `design-tokens.yml` (Design Tokens): fails if the generated color files differ from `design/tokens/colors.json`, see [design/tokens/README.md](/design/tokens/README.md)
 - `selfhost-compose-smoke.yml` (Selfhost Compose Smoke Test): builds the selfhost image and smoke-tests its Compose setup
+
+## Deploy workflows
+
+- `site.yml` (Marketing Site): builds `apps/site` on pull requests and deploys it to Cloudflare on `main`, using the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets. See [apps/site/CLAUDE.md](/apps/site/CLAUDE.md)
 
 ## Setup
 

@@ -25,6 +25,9 @@ new items only. Directly saved links always go to Reads. RSS and Social both ren
 (`@user@host`, `@name.bsky.social`): it is detected as typed, the resolved feed URL is added (Feed by default), and an
 unresolved handle is refused.
 
+`/login?mode=register` opens the Register tab (linked from the hosted marketing site, `apps/site`). On the hosted
+service, Cloudflare serves `/` and the marketing pages, so the web app's `/` route only runs when self-hosted.
+
 ## Commands
 
 Run from the repo root with `-w @cairn/web` (npm workspace), or from `apps/web`: `npm run dev`, `build`

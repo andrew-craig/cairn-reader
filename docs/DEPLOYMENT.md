@@ -8,6 +8,7 @@ This guide covers deploying all Cairn backend services to various environments, 
 - [Prerequisites](#prerequisites)
 - [Development Deployment](#development-deployment)
 - [Production Deployment](#production-deployment)
+- [Marketing Site](#marketing-site)
 - [Database Setup](#database-setup)
 - [Health Checks](#health-checks)
 - [Monitoring](#monitoring)
@@ -368,6 +369,7 @@ The routing configuration is in `infrastructure/docker/prod/Caddyfile`:
 | `/api/v1/content/*` | Content Service | Article storage |
 | `/api/v1/source/email/*` | Email Ingest | Email ingestion |
 | `/health/*` | User Service | Health checks |
+| `/` with a query string | 302 to `/` | So Cloudflare's `/` route serves the [marketing site](#marketing-site) |
 | everything else | Web app | Static React SPA |
 
 Internal endpoints (`/api/v1/internal/*`, `/api/v1/source/rss/*`) return 404 from the public proxy.
@@ -387,6 +389,30 @@ Use the production compose file at `infrastructure/docker/prod/docker-compose.ym
 - The compose file sets no CPU or memory limits; add `deploy.resources.limits` to the services if you need them.
 
 **Environment variables**: copy `infrastructure/docker/prod/.env.example` to `.env` and set strong values for the database passwords (`openssl rand -base64 32`), `INTERNAL_API_KEY`, `EMAIL_INGEST_API_KEY` and the AppRole credentials. See [CONFIGURATION.md](CONFIGURATION.md) for service variables.
+
+---
+
+## Marketing Site
+
+The hosted service has a public marketing site (`apps/site`: home, pricing, privacy, terms) on the same hostname as
+the app. Self-hosted deployments don't use it. Cloudflare serves the site's own paths (`/`, `/pricing*`, `/privacy*`,
+`/terms*`, `/_astro/*`) from a static-assets Worker. Every other path goes through Cloudflare to this server
+unchanged. See [apps/site/CLAUDE.md](../apps/site/CLAUDE.md).
+
+One-time setup:
+
+1. Add the hostname's zone to Cloudflare and proxy its DNS record (orange cloud) to the server.
+2. Set SSL/TLS to **Full (strict)**. The host nginx keeps terminating TLS with its existing certificate.
+3. Set the hostname in the routes in `apps/site/wrangler.toml`.
+4. Create an API token with *Workers Scripts: Edit* and *Workers Routes: Edit* (for the zone), and add it with the
+   account ID as the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
+5. Deploy: merging to `main` runs `.github/workflows/site.yml`, or run `npm run deploy` in `apps/site`.
+
+Behind the Cloudflare proxy, every request reaches nginx from a Cloudflare IP. The services take the client IP (for
+login rate limiting and logs) from the first `X-Forwarded-For` entry, which Cloudflare sets to the real client. So
+the host nginx must append to that header (`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`), not
+replace it with `$remote_addr`. Cloudflare also limits request bodies (100 MB on the Free plan) and waits about 100
+seconds for an origin response.
 
 ---
 

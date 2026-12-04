@@ -482,8 +482,10 @@ small custom image that:
 - Pre-creates `/vault-keys` owned by the `vault` user
 - Drops to the unprivileged `vault` user as the default `USER`
 
-The `vault-init` services in `dev/docker-compose.yml`, `prod/docker-compose.yml`,
-and the integration test compose all build this image via a `build:` directive.
+The `vault-init` services in `dev/docker-compose.yml` and the integration test
+compose build this image via a `build:` directive. `prod/docker-compose.yml`
+pulls `ghcr.io/<org>/cairn-vault-init`, published by
+`.github/workflows/docker-build-vault-init.yml`.
 
 > **Upgrading an existing prod deployment:** the `vault-keys` volume created by
 > the previous root-owned image is owned by root, which the new non-root

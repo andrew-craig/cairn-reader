@@ -1,0 +1,61 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base
+  title="Pricing · Cairn"
+  description="Cairn is free while it's in beta. Self-hosting is always free."
+>
+  <section class="hero container">
+    <h1>Pricing</h1>
+    <p class="lede">Cairn is free while it's in beta.</p>
+  </section>
+
+  <section class="container">
+    <div class="grid">
+      <div class="card plan">
+        <span class="label">Hosted</span>
+        <p class="price">Free <small>during the beta</small></p>
+        <ul>
+          <li>Apps for iPhone, Android and the web</li>
+          <li>Saved links, RSS feeds and newsletters</li>
+          <li>Reading progress synced across devices</li>
+          <li>We run the servers, updates and backups</li>
+        </ul>
+        <a class="button" href="/login?mode=register">Get started</a>
+      </div>
+      <div class="card plan">
+        <span class="label">Self-hosted</span>
+        <p class="price">Free</p>
+        <ul>
+          <li>Run Cairn on your own server</li>
+          <li>One container plus PostgreSQL</li>
+          <li>Use the same apps with your server</li>
+          <li>You look after hosting, updates and backups</li>
+        </ul>
+        <a
+          class="button button--secondary"
+          href="https://github.com/andrew-craig/cairn-reader/tree/main/infrastructure/docker/selfhost"
+          >Self-hosting guide</a
+        >
+      </div>
+    </div>
+  </section>
+
+  <section class="section container">
+    <div class="faq">
+      <h3>What happens when the beta ends?</h3>
+      <p>
+        We'll publish pricing for the hosted service before the beta ends, and tell you well before anything
+        changes. You won't be charged without choosing a plan.
+      </p>
+      <h3>Is there a free trial?</h3>
+      <p>During the beta, everything is free. There's nothing to cancel.</p>
+      <h3>Why is self-hosting free?</h3>
+      <p>
+        When you self-host, you provide the server. We think people who want to run their own reading app should
+        be able to.
+      </p>
+    </div>
+  </section>
+</Base>
