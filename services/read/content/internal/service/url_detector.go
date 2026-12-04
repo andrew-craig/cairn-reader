@@ -11,6 +11,7 @@ import (
 
 	"github.com/andrew-craig/cairn-reader/pkg/rss/fetch"
 	"github.com/andrew-craig/cairn-reader/pkg/rss/parse"
+	"github.com/andrew-craig/cairn-reader/pkg/rss/social"
 	"golang.org/x/net/html"
 )
 
@@ -33,6 +34,8 @@ type URLDetectionResult struct {
 	URL   string  `json:"url"`
 	Type  URLType `json:"type"`
 	Title *string `json:"title"`
+	// Social is set when the URL is a social account's feed.
+	Social *social.Identity `json:"social,omitempty"`
 }
 
 // DiscoveredFeed represents a discovered feed from feed discovery
@@ -288,8 +291,14 @@ func (d *urlDetectorImpl) extractFeedLinks(htmlContent, baseURL string) []Discov
 	return feeds
 }
 
-// DetectURL attempts to determine if a URL is a feed or a page
+// DetectURL attempts to determine if a URL is a feed or a page. It also
+// accepts a social handle (@user@host, @name.bsky.social), and resolves it or a
+// social profile URL to the account's feed.
 func (d *urlDetectorImpl) DetectURL(ctx context.Context, url string) (*URLDetectionResult, error) {
+	if result, ok := d.detectSocial(ctx, url); ok {
+		return result, nil
+	}
+
 	// Create request with context
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -357,6 +366,79 @@ func (d *urlDetectorImpl) DetectURL(ctx context.Context, url string) (*URLDetect
 		Type:  URLTypePage,
 		Title: nil,
 	}, nil
+}
+
+// detectSocial resolves a social handle or profile URL to the account's feed.
+// ok is false when input is neither, or is a profile URL with no social feed
+// (it is then detected as an ordinary URL). An unresolvable handle is unknown.
+func (d *urlDetectorImpl) detectSocial(ctx context.Context, input string) (*URLDetectionResult, bool) {
+	input = strings.TrimSpace(input)
+	isHandle := social.IsHandle(input)
+
+	var candidates []string
+	if handle, ok := social.BlueskyHandle(input); ok {
+		candidates = []string{social.BlueskyFeedURL(handle)}
+	} else if user, host, ok := social.FediverseHandle(input); ok {
+		profile, err := social.WebFingerProfile(ctx, d.httpClient, user, host)
+		if err == nil {
+			candidates = d.profileFeedCandidates(ctx, profile)
+		}
+	} else if u, err := url.Parse(input); err == nil {
+		if handle, ok := social.BlueskyProfile(u); ok {
+			candidates = []string{social.BlueskyFeedURL(handle)}
+		} else if social.IsFediverseProfile(u) {
+			candidates = d.profileFeedCandidates(ctx, input)
+		}
+	}
+
+	for _, candidate := range candidates {
+		feed := d.tryParseFeed(ctx, candidate)
+		if feed == nil {
+			continue
+		}
+		if id := social.Classify(ctx, d.httpClient, feed.URL); id != nil {
+			title := feed.Title
+			return &URLDetectionResult{URL: feed.URL, Type: URLTypeFeed, Title: &title, Social: id}, true
+		}
+	}
+
+	if isHandle {
+		return &URLDetectionResult{URL: input, Type: URLTypeUnknown}, true
+	}
+	return nil, false
+}
+
+// profileFeedCandidates lists the feeds a social profile page may offer: its
+// <link rel="alternate"> feeds, then "<profile>.rss" (Mastodon's feed URL).
+func (d *urlDetectorImpl) profileFeedCandidates(ctx context.Context, profileURL string) []string {
+	var candidates []string
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, profileURL, nil)
+	if err == nil {
+		if resp, err := d.httpClient.Do(req); err == nil {
+			body, _ := io.ReadAll(io.LimitReader(resp.Body, 10*1024*1024))
+			_ = resp.Body.Close()
+			for _, feed := range d.extractFeedLinks(string(body), resp.Request.URL.String()) {
+				candidates = append(candidates, feed.URL)
+			}
+		}
+	}
+
+	u, err := url.Parse(profileURL)
+	if err != nil {
+		return candidates
+	}
+	// The feed hangs off the profile's path: a query or fragment
+	// (https://host/@alice?tab=media) is not part of it.
+	u.RawQuery, u.Fragment = "", ""
+	u.Path = strings.TrimSuffix(u.Path, "/") + ".rss"
+	u.RawPath = ""
+	rss := u.String()
+	for _, c := range candidates {
+		if c == rss {
+			return candidates
+		}
+	}
+	return append(candidates, rss)
 }
 
 // isFeedContentType checks if the content type indicates a feed

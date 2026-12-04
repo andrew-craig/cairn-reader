@@ -490,6 +490,7 @@ func TestListSubscriptions_Success(t *testing.T) {
 	feedID2 := uuid.New()
 	feedTitle1 := "Feed 1"
 	feedTitle2 := "Feed 2"
+	platform, handle := "mastodon", "@alice@example.com"
 
 	subscriptions := []*service.UserFeedSubscription{
 		{
@@ -515,11 +516,13 @@ func TestListSubscriptions_Success(t *testing.T) {
 				SubscribedAt: time.Now(),
 			},
 			Feed: &models.Feed{
-				ID:          feedID2,
-				FeedURL:     "https://example.com/feed2.xml",
-				Title:       &feedTitle2,
-				Status:      models.FeedStatusActive,
-				PollingTier: "moderate",
+				ID:             feedID2,
+				FeedURL:        "https://example.com/@alice.rss",
+				Title:          &feedTitle2,
+				Status:         models.FeedStatusActive,
+				PollingTier:    "moderate",
+				SocialPlatform: &platform,
+				SocialHandle:   &handle,
 			},
 		},
 	}
@@ -544,6 +547,9 @@ func TestListSubscriptions_Success(t *testing.T) {
 	assert.Equal(t, float64(2), data["count"])
 	subs := data["subscriptions"].([]interface{})
 	assert.Len(t, subs, 2)
+	assert.NotContains(t, subs[0], "social", "ordinary feeds carry no social block")
+	assert.Equal(t, map[string]interface{}{"platform": "mastodon", "handle": "@alice@example.com"},
+		subs[1].(map[string]interface{})["social"])
 	mockService.AssertExpectations(t)
 }
 

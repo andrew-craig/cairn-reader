@@ -6,7 +6,9 @@ import Observation
 /// Each URL change detects (debounced) whether the URL is a feed or a page, superseding any
 /// detection still running; until the current URL is detected, Add is ignored, so a stale result
 /// never sends the wrong type or list. A detected feed offers where its new items go (default
-/// Reads); a page always lands in Reads. In `.feed` mode a page can only go through Find feed.
+/// Reads, Feed for a social account); a page always lands in Reads. In `.feed` mode a page can
+/// only go through Find feed. A social handle (`@user@host`, `@name.bsky.social`) is detected as
+/// typed; the feed it resolves to is what gets added, and a handle that resolves to nothing is refused.
 @Observable
 final class AddLinkModel {
     /// `.link` saves a page or subscribes to a feed (Reads); `.feed` subscribes only (RSS).
@@ -28,7 +30,8 @@ final class AddLinkModel {
         didSet { if url != oldValue { urlChanged() } }
     }
 
-    /// Where a subscribed feed's new items land. Reads is the backend default.
+    /// Where a subscribed feed's new items land. Reads is the backend default; a social account
+    /// defaults to Feed (short posts to skim).
     var list = ContentList.reads
     /// The current URL's detection; nil until it is detected.
     private(set) var detection: DetectURLResponse?
@@ -72,11 +75,15 @@ final class AddLinkModel {
 
     var isFeed: Bool { detection?.type == .feed }
 
-    /// Whether Add is offered: in `.feed` mode only once a feed is detected.
-    var showsAdd: Bool { mode == .link || isFeed }
+    /// Whether the URL field holds a social handle rather than a URL.
+    var isHandle: Bool { Self.isSocialHandle(url) }
 
-    /// Whether Find feed is offered: for anything not detected as a feed.
-    var showsFindFeed: Bool { !isFeed }
+    /// Whether Add is offered: in `.feed` mode only once a feed is detected, or for a handle.
+    var showsAdd: Bool { mode == .link || isFeed || isHandle }
+
+    /// Whether Find feed is offered: for anything not detected as a feed. A handle has no site
+    /// to search.
+    var showsFindFeed: Bool { !isFeed && !isHandle }
 
     var canAdd: Bool { !isAdding && !isDetecting && !isBlank }
     var canFindFeed: Bool { !isAdding && !isDiscovering && !isBlank }
@@ -113,7 +120,16 @@ final class AddLinkModel {
     /// Saves the page or subscribes to the feed. Ignored while the URL is being detected.
     func addURL() async {
         guard showsAdd, !isDetecting, !isAdding else { return }
-        guard let normalized = Self.normalized(url) else {
+        let submitURL: String
+        if let detection, detection.social != nil {
+            // A social account (handle or profile URL) is added by its resolved feed URL.
+            submitURL = detection.url
+        } else if isHandle {
+            error = "Couldn't find that account"
+            return
+        } else if let normalized = Self.normalized(url) {
+            submitURL = normalized
+        } else {
             error = "Please enter a valid URL"
             return
         }
@@ -121,7 +137,7 @@ final class AddLinkModel {
         isAdding = true
         defer { isAdding = false }
         let request = AddURLRequest(
-            url: normalized, type: detection?.type, title: detection?.title,
+            url: submitURL, type: detection?.type, title: detection?.title,
             // Only feeds have a destination to choose; pages always land in Reads.
             list: isFeed ? list : nil)
         do {
@@ -134,7 +150,7 @@ final class AddLinkModel {
     /// Looks for feeds advertised by the page: one replaces the URL (which is then detected as a
     /// feed), several are offered in `feedChoices`.
     func findFeed() async {
-        guard !isDiscovering, !isAdding else { return }
+        guard !isDiscovering, !isAdding, !isHandle else { return }
         guard let normalized = Self.normalized(url) else {
             error = "Please enter a valid URL"
             return
@@ -169,9 +185,11 @@ final class AddLinkModel {
     private func urlChanged() {
         error = nil
         detectTask?.cancel()
-        // The previous URL's result must not describe this one.
+        // The previous URL's result (and its list default) must not describe this one.
         detection = nil
-        guard let normalized = Self.normalized(url) else {
+        list = .reads
+        // A handle goes to detection as typed; detection resolves it to a feed.
+        guard let target = isHandle ? url.trimmingCharacters(in: .whitespaces) : Self.normalized(url) else {
             isDetecting = false
             return
         }
@@ -180,11 +198,20 @@ final class AddLinkModel {
             try? await Task.sleep(for: debounce)
             guard !Task.isCancelled else { return }
             // A failure answers `.unknown`: the user can still add.
-            let result = (try? await detect(normalized)) ?? DetectURLResponse(url: normalized, type: .unknown, title: nil)
+            let result = (try? await detect(target)) ?? DetectURLResponse(url: target, type: .unknown, title: nil)
             guard !Task.isCancelled else { return }
             detection = result
+            if result.social != nil { list = .feed }
             isDetecting = false
         }
+    }
+
+    /// Whether the text is a social handle: `@user@host` (or `user@host`) for ActivityPub servers,
+    /// `@name.bsky.social` (a single `@` and a domain) for Bluesky. Mirrors `pkg/rss/social`.
+    static func isSocialHandle(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        return trimmed.wholeMatch(of: #/@?[A-Za-z0-9_.\-]+@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)+/#) != nil
+            || trimmed.wholeMatch(of: #/@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)+/#) != nil
     }
 
     /// The trimmed URL with `https://` added when it has no scheme; nil when it is not a URL.

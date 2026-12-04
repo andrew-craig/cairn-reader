@@ -39,14 +39,22 @@ func DefaultItemProcessorConfig() *ItemProcessorConfig {
 type ItemProcessor struct {
 	config           *ItemProcessorConfig
 	httpClient       *http.Client
+	feeds            FeedGetter
 	feedItemRepo     repository.FeedItemRepository
 	subscriptionRepo repository.FeedSubscriptionRepository
 	outboxRepo       repository.OutboxRepository
 }
 
+// FeedGetter looks up the feed an item belongs to (satisfied by
+// repository.FeedRepository).
+type FeedGetter interface {
+	GetByID(ctx context.Context, id uuid.UUID) (*models.Feed, error)
+}
+
 // NewItemProcessor creates a new item processor
 func NewItemProcessor(
 	config *ItemProcessorConfig,
+	feeds FeedGetter,
 	feedItemRepo repository.FeedItemRepository,
 	subscriptionRepo repository.FeedSubscriptionRepository,
 	outboxRepo repository.OutboxRepository,
@@ -63,6 +71,7 @@ func NewItemProcessor(
 	return &ItemProcessor{
 		config:           config,
 		httpClient:       httpClient,
+		feeds:            feeds,
 		feedItemRepo:     feedItemRepo,
 		subscriptionRepo: subscriptionRepo,
 		outboxRepo:       outboxRepo,
@@ -115,16 +124,9 @@ func (p *ItemProcessor) processItem(ctx context.Context, item *models.FeedItem) 
 	// item arrives already claimed into 'processing' by GetPendingItems'
 	// atomic claim, so no separate status transition is needed here.
 
-	rawHTML, err := p.fetchArticleContent(ctx, item.ItemURL)
+	rawHTML, err := p.articleHTML(ctx, item)
 	if err != nil {
-		slog.Warn("Failed to fetch article content, using RSS description", "error", err)
-		if item.Description == nil || *item.Description == "" {
-			return fmt.Errorf("failed to fetch article content and no description available: %w", err)
-		}
-		if int64(len(*item.Description)) > p.config.MaxContentSize {
-			return fmt.Errorf("RSS description exceeds maximum content size of %d bytes", p.config.MaxContentSize)
-		}
-		rawHTML = *item.Description
+		return err
 	}
 
 	contentPayload := models.FeedItemPayload{
@@ -199,6 +201,40 @@ func (p *ItemProcessor) processItem(ctx context.Context, item *models.FeedItem) 
 
 	slog.Info("Successfully processed item", "item_id", item.ID, "user_count", len(userIDs))
 	return nil
+}
+
+// articleHTML is the raw HTML delivered for an item. A social post comes from
+// the feed itself: its description already holds the whole post, and the
+// post's own page is a JavaScript app with nothing to extract. Otherwise the
+// article page is fetched, falling back to the RSS description if that fails.
+func (p *ItemProcessor) articleHTML(ctx context.Context, item *models.FeedItem) (string, error) {
+	// A failed lookup is not worth failing the item for: treat the feed as an
+	// ordinary one, whose fetch falls back to the description anyway.
+	feed, err := p.feeds.GetByID(ctx, item.FeedID)
+	if err != nil {
+		slog.Warn("Failed to get feed, treating it as non-social", "feed_id", item.FeedID, "error", err)
+	}
+
+	var fetchErr error
+	if feed == nil || !feed.IsSocial() {
+		rawHTML, err := p.fetchArticleContent(ctx, item.ItemURL)
+		if err == nil {
+			return rawHTML, nil
+		}
+		slog.Warn("Failed to fetch article content, using RSS description", "error", err)
+		fetchErr = err
+	}
+
+	if item.Description == nil || *item.Description == "" {
+		if fetchErr != nil {
+			return "", fmt.Errorf("failed to fetch article content and no description available: %w", fetchErr)
+		}
+		return "", fmt.Errorf("social post has no content")
+	}
+	if int64(len(*item.Description)) > p.config.MaxContentSize {
+		return "", fmt.Errorf("RSS description exceeds maximum content size of %d bytes", p.config.MaxContentSize)
+	}
+	return *item.Description, nil
 }
 
 // fetchArticleContent fetches the full article HTML and rejects any response

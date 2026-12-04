@@ -8,6 +8,7 @@ export type RootStackParamList = {
   Account: undefined;
   About: undefined;
   RSS: undefined;
+  Social: undefined;
   Newsletters: undefined;
 };
 

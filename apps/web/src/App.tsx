@@ -8,6 +8,7 @@ import ReadArticle from './routes/ReadArticle';
 import You from './routes/You';
 import Account from './routes/Account';
 import Rss from './routes/Rss';
+import Social from './routes/Social';
 import Newsletters from './routes/Newsletters';
 import Bookmarks from './routes/Bookmarks';
 import About from './routes/About';
@@ -52,6 +53,7 @@ export default function App() {
                 <Route path="/you" element={<You />} />
                 <Route path="/you/account" element={<Account />} />
                 <Route path="/you/rss" element={<Rss />} />
+                <Route path="/you/social" element={<Social />} />
                 <Route path="/you/newsletters" element={<Newsletters />} />
                 <Route path="/you/bookmarks" element={<Bookmarks />} />
                 <Route path="/you/about" element={<About />} />

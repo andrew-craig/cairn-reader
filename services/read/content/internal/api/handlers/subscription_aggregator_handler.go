@@ -38,7 +38,8 @@ func NewSubscriptionAggregatorHandler(
 }
 
 // ListAllSubscriptions handles GET /api/v1/content/user/{user_id}/subscriptions
-// Returns a unified list of all subscriptions from all sources (RSS, social, email, etc.)
+// Returns a unified list of all subscriptions from all sources (RSS, including
+// social accounts' feeds, and email)
 func (h *SubscriptionAggregatorHandler) ListAllSubscriptions(w http.ResponseWriter, r *http.Request) {
 	// Extract authenticated user ID from context
 	authenticatedUserID, err := auth.GetUserIDOrError(r.Context())
@@ -77,15 +78,7 @@ func (h *SubscriptionAggregatorHandler) ListAllSubscriptions(w http.ResponseWrit
 		allSubscriptions = append(allSubscriptions, rssSubscriptions...)
 	}
 
-	// 2. Future: Fetch social feed subscriptions
-	// socialSubscriptions, err := h.fetchSocialSubscriptions(r.Context(), userID.String())
-	// if err != nil {
-	//     slog.Error("Failed to fetch social subscriptions", "error", err)
-	// } else {
-	//     allSubscriptions = append(allSubscriptions, socialSubscriptions...)
-	// }
-
-	// 3. Fetch email newsletter subscriptions
+	// 2. Fetch email newsletter subscriptions
 	if h.emailIngestClient != nil {
 		emailSubscriptions, err := h.fetchEmailSubscriptions(r.Context(), userID.String())
 		if err != nil {
@@ -313,6 +306,7 @@ func (h *SubscriptionAggregatorHandler) fetchRSSSubscriptions(ctx context.Contex
 				FeedURL:       rssSub.FeedURL,
 				PollingTier:   rssSub.PollingTier,
 				LastFetchedAt: rssSub.LastFetchedAt,
+				Social:        rssSub.Social,
 			},
 		})
 	}

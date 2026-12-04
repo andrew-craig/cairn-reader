@@ -84,6 +84,8 @@ export interface DetectURLResponse {
   url: string;
   type: URLType;
   title: string | null;
+  /** Set when `url` is a social account's feed (resolved from a handle or profile URL). */
+  social?: SocialIdentity;
 }
 
 // Feed Discovery Types
@@ -178,7 +180,15 @@ export interface ListFeedSubscriptionsResponse {
 }
 
 // Unified Subscription Types
-type SubscriptionType = 'rss' | 'social' | 'email';
+type SubscriptionType = 'rss' | 'email';
+
+/** The social account (Mastodon/fediverse, Bluesky) that publishes a feed. */
+export interface SocialIdentity {
+  /** The server software's name (e.g. "mastodon"), or "bluesky". */
+  platform: string;
+  /** "@user@host", or "@handle" for Bluesky; empty when unknown. */
+  handle: string;
+}
 
 interface RSSSubscriptionData {
   feed_id: string;
@@ -186,11 +196,8 @@ interface RSSSubscriptionData {
   site_url?: string;
   polling_tier?: string;
   last_fetched_at?: string;
-}
-
-interface SocialSubscriptionData {
-  platform: string;
-  handle: string;
+  /** Set when the feed is published by a social account; listed under Social, not RSS. */
+  social?: SocialIdentity;
 }
 
 interface EmailSubscriptionData {
@@ -209,7 +216,6 @@ export interface UnifiedSubscription {
 
   // Type-specific data (only one will be populated based on type)
   rss_data?: RSSSubscriptionData;
-  social_data?: SocialSubscriptionData;
   email_data?: EmailSubscriptionData;
 }
 

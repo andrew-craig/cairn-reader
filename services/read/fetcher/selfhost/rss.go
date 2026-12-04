@@ -115,7 +115,7 @@ func Mount(cfg RSSConfig, r chi.Router, internalAuthMiddleware *auth.InternalAut
 
 	itemProcessor := rssProcessor.NewItemProcessor(
 		rssProcessor.DefaultItemProcessorConfig(),
-		feedItemRepo, subscriptionRepo, outboxRepo,
+		feedRepo, feedItemRepo, subscriptionRepo, outboxRepo,
 	)
 
 	contentExtractionJob := rssJobs.NewContentExtractionJob(

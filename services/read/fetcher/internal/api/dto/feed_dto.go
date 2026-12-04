@@ -57,6 +57,15 @@ type FeedSubscriptionResponse struct {
 	PollingTier    models.PollingTier `json:"polling_tier"`
 	LastFetchedAt  *time.Time         `json:"last_fetched_at,omitempty"`
 	SubscribedAt   time.Time          `json:"subscribed_at"`
+	// Social is set when the feed is published by a social account.
+	Social *SocialAccount `json:"social,omitempty"`
+}
+
+// SocialAccount names the social account that publishes a feed. Handle is
+// empty when unknown (a Bluesky feed addressed by DID).
+type SocialAccount struct {
+	Platform string `json:"platform"`
+	Handle   string `json:"handle"`
 }
 
 // ListFeedSubscriptionsResponse represents the response for listing subscriptions
@@ -102,7 +111,7 @@ func ToFeedSubscriptionResponse(userSub *service.UserFeedSubscription) FeedSubsc
 		feedTitle = *userSub.Feed.Title
 	}
 
-	return FeedSubscriptionResponse{
+	response := FeedSubscriptionResponse{
 		SubscriptionID: userSub.Subscription.ID,
 		FeedID:         userSub.Feed.ID,
 		FeedURL:        userSub.Feed.FeedURL,
@@ -112,6 +121,13 @@ func ToFeedSubscriptionResponse(userSub *service.UserFeedSubscription) FeedSubsc
 		LastFetchedAt:  userSub.Feed.LastFetchedAt,
 		SubscribedAt:   userSub.Subscription.SubscribedAt,
 	}
+	if userSub.Feed.IsSocial() {
+		response.Social = &SocialAccount{Platform: *userSub.Feed.SocialPlatform}
+		if userSub.Feed.SocialHandle != nil {
+			response.Social.Handle = *userSub.Feed.SocialHandle
+		}
+	}
+	return response
 }
 
 // ToListFeedSubscriptionsResponse converts a list of UserFeedSubscriptions to a ListFeedSubscriptionsResponse

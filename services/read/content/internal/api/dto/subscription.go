@@ -1,15 +1,16 @@
 package dto
 
+import "github.com/andrew-craig/cairn-reader/pkg/rss/social"
+
 // SubscriptionType represents the type of subscription
 type SubscriptionType string
 
 const (
-	SubscriptionTypeRSS    SubscriptionType = "rss"
-	SubscriptionTypeSocial SubscriptionType = "social" // Future
-	SubscriptionTypeEmail  SubscriptionType = "email"  // Future
+	SubscriptionTypeRSS   SubscriptionType = "rss"
+	SubscriptionTypeEmail SubscriptionType = "email" // Future
 )
 
-// UnifiedSubscription represents a subscription from any source (RSS, social, email, etc.)
+// UnifiedSubscription represents a subscription from any source (RSS or email)
 type UnifiedSubscription struct {
 	ID           string           `json:"id"`
 	Type         SubscriptionType `json:"type"`
@@ -19,9 +20,8 @@ type UnifiedSubscription struct {
 	List         string           `json:"list"` // "feed" or "reads": where this source's new items land
 
 	// Type-specific data (only one will be populated based on Type)
-	RSSData    *RSSSubscriptionData    `json:"rss_data,omitempty"`
-	SocialData *SocialSubscriptionData `json:"social_data,omitempty"` // Future
-	EmailData  *EmailSubscriptionData  `json:"email_data,omitempty"`  // Future
+	RSSData   *RSSSubscriptionData   `json:"rss_data,omitempty"`
+	EmailData *EmailSubscriptionData `json:"email_data,omitempty"` // Future
 }
 
 // RSSSubscriptionData contains RSS-specific subscription information
@@ -31,13 +31,9 @@ type RSSSubscriptionData struct {
 	SiteURL       string `json:"site_url,omitempty"`
 	PollingTier   string `json:"polling_tier,omitempty"`
 	LastFetchedAt string `json:"last_fetched_at,omitempty"`
-}
-
-// SocialSubscriptionData contains social feed-specific subscription information
-// Future implementation
-type SocialSubscriptionData struct {
-	Platform string `json:"platform"`
-	Handle   string `json:"handle"`
+	// Social is set when the feed is published by a social account (shown
+	// under Social rather than RSS).
+	Social *social.Identity `json:"social,omitempty"`
 }
 
 // EmailSubscriptionData contains email-specific subscription information

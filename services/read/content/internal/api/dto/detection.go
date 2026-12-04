@@ -1,11 +1,13 @@
 package dto
 
 import (
+	"github.com/andrew-craig/cairn-reader/pkg/rss/social"
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/go-ozzo/ozzo-validation/v4/is"
 )
 
-// DetectURLRequest represents the request body for URL detection
+// DetectURLRequest represents the request body for URL detection. URL may
+// also be a social handle (@user@host or @name.bsky.social).
 type DetectURLRequest struct {
 	URL string `json:"url"`
 }
@@ -15,7 +17,9 @@ func (d DetectURLRequest) Validate() error {
 	return validation.ValidateStruct(&d,
 		validation.Field(&d.URL,
 			validation.Required.Error("URL is required"),
-			is.URL.Error("URL must be a valid URL"),
+			validation.When(!social.IsHandle(d.URL),
+				is.URL.Error("URL must be a valid URL or social handle"),
+			),
 		),
 	)
 }
@@ -25,6 +29,8 @@ type DetectURLResponse struct {
 	URL   string  `json:"url"`
 	Type  string  `json:"type"`
 	Title *string `json:"title"`
+	// Social is set when URL is a social account's feed.
+	Social *social.Identity `json:"social,omitempty"`
 }
 
 // DiscoverFeedRequest represents the request body for feed discovery

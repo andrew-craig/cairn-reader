@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/andrew-craig/cairn-reader/pkg/rss/fetch/fetchtest"
+	"github.com/andrew-craig/cairn-reader/pkg/rss/parse"
 	"github.com/andrew-craig/cairn-reader/services/read/fetcher/internal/models"
 	"github.com/andrew-craig/cairn-reader/services/read/fetcher/internal/repository"
 	"github.com/google/uuid"
@@ -799,7 +800,35 @@ func TestProcessFeedItem_NewItem(t *testing.T) {
 			*feedItem.Author == "John Doe"
 	})).Return(nil)
 
-	isNew, err := fetcher.processFeedItem(context.Background(), feedID, item)
+	isNew, err := fetcher.processFeedItem(context.Background(), &models.Feed{ID: feedID}, item)
+
+	require.NoError(t, err)
+	assert.True(t, isNew)
+	mockFeedItemRepo.AssertExpectations(t)
+}
+
+// TestProcessFeedItem_SocialPost tests that a social post is stored as the
+// whole post with its images and a title made from its text.
+func TestProcessFeedItem_SocialPost(t *testing.T) {
+	mockFeedItemRepo := new(MockFeedItemRepository)
+	fetcher := NewFeedFetcher(nil, new(MockFeedRepository), mockFeedItemRepo)
+
+	platform, handle := "mastodon", "@alice@example.com"
+	feed := &models.Feed{ID: uuid.New(), SocialPlatform: &platform, SocialHandle: &handle}
+	item := &ParsedItem{
+		Description: "<p>Hello fediverse</p>",
+		URL:         "https://example.com/@alice/1",
+		GUID:        "https://example.com/@alice/1",
+		Images:      []parse.Image{{URL: "https://files.example.com/a.jpg", Alt: "A cat"}},
+	}
+
+	mockFeedItemRepo.On("GetByFeedAndGUID", mock.Anything, feed.ID, item.GUID).Return(nil, nil)
+	mockFeedItemRepo.On("Create", mock.Anything, mock.MatchedBy(func(feedItem *models.FeedItem) bool {
+		return *feedItem.Title == "Hello fediverse" &&
+			*feedItem.Description == `<p>Hello fediverse</p><p><img src="https://files.example.com/a.jpg" alt="A cat"></p>`
+	})).Return(nil)
+
+	isNew, err := fetcher.processFeedItem(context.Background(), feed, item)
 
 	require.NoError(t, err)
 	assert.True(t, isNew)
@@ -827,7 +856,7 @@ func TestProcessFeedItem_ExistingItem(t *testing.T) {
 	mockFeedItemRepo.On("GetByFeedAndGUID", mock.Anything, feedID, "existing-guid").
 		Return(existingItem, nil)
 
-	isNew, err := fetcher.processFeedItem(context.Background(), feedID, item)
+	isNew, err := fetcher.processFeedItem(context.Background(), &models.Feed{ID: feedID}, item)
 
 	require.NoError(t, err)
 	assert.False(t, isNew)
@@ -850,7 +879,7 @@ func TestProcessFeedItem_DatabaseError(t *testing.T) {
 	mockFeedItemRepo.On("GetByFeedAndGUID", mock.Anything, feedID, "test-guid").
 		Return(nil, errors.New("database connection error"))
 
-	isNew, err := fetcher.processFeedItem(context.Background(), feedID, item)
+	isNew, err := fetcher.processFeedItem(context.Background(), &models.Feed{ID: feedID}, item)
 
 	require.Error(t, err)
 	assert.False(t, isNew)

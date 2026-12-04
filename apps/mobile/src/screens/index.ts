@@ -9,3 +9,4 @@ export * from './AccountScreen';
 export * from './AboutScreen';
 export * from './RssScreen';
 export * from './NewslettersScreen';
+export * from './SocialScreen';

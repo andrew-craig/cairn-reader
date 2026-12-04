@@ -20,7 +20,7 @@ struct AddLinkSheet: View {
             Form {
                 Section {
                     HStack {
-                        TextField(model.mode == .feed ? "Feed or website URL" : "Add link", text: $model.url)
+                        TextField(model.mode == .feed ? "Feed, website or @handle" : "Add link or @handle", text: $model.url)
                             .keyboardType(.URL)
                             .textContentType(.URL)
                             .textInputAutocapitalization(.never)

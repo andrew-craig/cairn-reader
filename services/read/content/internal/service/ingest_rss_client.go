@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/andrew-craig/cairn-reader/pkg/logging"
+	"github.com/andrew-craig/cairn-reader/pkg/rss/social"
 )
 
 // ErrSubscriptionNotFound is returned when an unsubscribe targets a subscription
@@ -76,14 +77,15 @@ type IngestRSSError struct {
 // SubscriptionInfo represents subscription information in list.
 // Fields match the flat response from the Ingest RSS service's list endpoint.
 type SubscriptionInfo struct {
-	ID            string `json:"subscription_id"`
-	FeedID        string `json:"feed_id"`
-	FeedURL       string `json:"feed_url"`
-	FeedTitle     string `json:"feed_title"`
-	FeedStatus    string `json:"feed_status"`
-	PollingTier   string `json:"polling_tier"`
-	LastFetchedAt string `json:"last_fetched_at"`
-	SubscribedAt  string `json:"subscribed_at"`
+	ID            string           `json:"subscription_id"`
+	FeedID        string           `json:"feed_id"`
+	FeedURL       string           `json:"feed_url"`
+	FeedTitle     string           `json:"feed_title"`
+	FeedStatus    string           `json:"feed_status"`
+	PollingTier   string           `json:"polling_tier"`
+	LastFetchedAt string           `json:"last_fetched_at"`
+	SubscribedAt  string           `json:"subscribed_at"`
+	Social        *social.Identity `json:"social"`
 }
 
 // ListSubscriptionsResponse represents the response from listing subscriptions

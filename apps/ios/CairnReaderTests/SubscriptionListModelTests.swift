@@ -20,6 +20,12 @@ private let weeklyLetter = """
     { "id": "sender-1", "type": "email", "title": "Weekly Letter", "subscribed_at": "2025-01-01T00:00:00Z",
       "list": "reads", "email_data": { "email_address": "letter@example.com" } }
     """
+/// A social account's feed: an RSS subscription tagged with the account.
+private let alice = """
+    { "id": "sub-social", "type": "rss", "title": "Alice", "subscribed_at": "2025-01-01T00:00:00Z", "list": "feed",
+      "rss_data": { "feed_id": "feed-3", "feed_url": "https://mastodon.social/@alice.rss",
+                    "social": { "platform": "mastodon", "handle": "@alice@mastodon.social" } } }
+    """
 /// An RSS row without its feed: the list endpoint cannot route it.
 private let unroutable = """
     { "id": "sub-x", "type": "rss", "title": "Some Account", "subscribed_at": "2025-01-01T00:00:00Z", "list": "reads" }
@@ -88,6 +94,21 @@ struct SubscriptionListModelTests {
         let newsletters = await loaded(server, .newsletters)
         #expect(newsletters.subscriptions.map(\.title) == ["Weekly Letter"])
         #expect(newsletters.subtitle(for: newsletters.subscriptions[0]) == "letter@example.com")
+    }
+
+    /// Social lists the social accounts' feeds by handle; RSS leaves them out. Both route and
+    /// unsubscribe by feed id.
+    @Test func splitsSocialAccountsFromRSS() async {
+        let server = makeServer(subscriptions([goBlog, alice, weeklyLetter]))
+
+        let rss = await loaded(server, .rss)
+        #expect(rss.subscriptions.map(\.title) == ["Go Blog"])
+
+        let social = await loaded(server, .social)
+        #expect(social.subscriptions.map(\.title) == ["Alice"])
+        #expect(social.subtitle(for: social.subscriptions[0]) == "@alice@mastodon.social")
+        #expect(SubscriptionListModel.route(for: social.subscriptions[0])?.key == "feed-3")
+        #expect(SubscriptionListModel.canUnsubscribe(social.subscriptions[0]))
     }
 
     /// Jest: "routes an RSS feed by feed_id and reflects the change immediately".

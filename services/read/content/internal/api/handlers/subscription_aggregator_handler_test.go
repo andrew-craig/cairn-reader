@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/andrew-craig/cairn-reader/pkg/api"
+	"github.com/andrew-craig/cairn-reader/pkg/rss/social"
 	"github.com/andrew-craig/cairn-reader/services/read/content/internal/api/dto"
 	"github.com/andrew-craig/cairn-reader/services/read/content/internal/service"
 	"github.com/google/uuid"
@@ -79,4 +80,34 @@ func TestListAllSubscriptions_BothDown_ReportsBoth(t *testing.T) {
 	assert.Zero(t, resp.TotalCount)
 	assert.Empty(t, resp.Subscriptions)
 	assert.Equal(t, []dto.SubscriptionType{dto.SubscriptionTypeRSS, dto.SubscriptionTypeEmail}, resp.FailedSources)
+}
+
+func TestListAllSubscriptions_SocialFeedKeepsItsAccount(t *testing.T) {
+	userID := uuid.New()
+	rssURL := sourceServer(t, true, map[string]any{
+		"subscriptions": []map[string]any{
+			{"subscription_id": uuid.NewString(), "feed_id": uuid.NewString(), "feed_title": "Blog"},
+			{"subscription_id": uuid.NewString(), "feed_id": uuid.NewString(), "feed_title": "Alice",
+				"social": map[string]string{"platform": "mastodon", "handle": "@alice@mastodon.social"}},
+		},
+	})
+
+	routes := new(MockSourceRouteRepository)
+	routes.On("ListByUser", mock.Anything, userID).Return(nil, nil)
+	handler := NewSubscriptionAggregatorHandler(service.NewIngestRSSClient(rssURL, "k"), nil, routes)
+
+	w := httptest.NewRecorder()
+	handler.ListAllSubscriptions(w, routedRequest(http.MethodGet, "/", nil, userID, map[string]string{"user_id": userID.String()}))
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var resp struct {
+		Data dto.ListSubscriptionsResponse `json:"data"`
+	}
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&resp))
+	require.Len(t, resp.Data.Subscriptions, 2)
+
+	blog, alice := resp.Data.Subscriptions[0], resp.Data.Subscriptions[1]
+	assert.Nil(t, blog.RSSData.Social)
+	assert.Equal(t, dto.SubscriptionTypeRSS, alice.Type, "a social feed is still an RSS source for routing")
+	assert.Equal(t, &social.Identity{Platform: "mastodon", Handle: "@alice@mastodon.social"}, alice.RSSData.Social)
 }

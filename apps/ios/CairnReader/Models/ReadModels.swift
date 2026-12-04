@@ -60,6 +60,16 @@ nonisolated struct DetectURLResponse: Codable, Sendable {
     let url: String
     let type: URLType
     let title: String?
+    /// Set when `url` is a social account's feed (resolved from a handle or profile URL).
+    var social: SocialIdentity? = nil
+}
+
+/// The social account (Mastodon/fediverse, Bluesky) that publishes a feed.
+nonisolated struct SocialIdentity: Codable, Sendable, Hashable {
+    /// The server software's name (e.g. "mastodon"), or "bluesky".
+    let platform: String
+    /// "@user@host", or "@handle" for Bluesky; empty when unknown.
+    let handle: String
 }
 
 nonisolated struct DiscoveredFeed: Codable, Sendable, Hashable {
@@ -128,6 +138,8 @@ nonisolated struct RSSSubscriptionData: Codable, Sendable, Hashable {
     let siteUrl: String?
     let pollingTier: String?
     let lastFetchedAt: String?
+    /// Set when the feed is published by a social account; listed under Social, not RSS.
+    var social: SocialIdentity? = nil
 }
 
 nonisolated struct EmailSubscriptionData: Codable, Sendable, Hashable {

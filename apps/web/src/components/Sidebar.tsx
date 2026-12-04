@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { isRssSubscription, isSocialSubscription } from '@cairn/shared';
 import { useAuth } from '../contexts/AuthContext';
 import { ReadService } from '../services/read';
 import FeedIcon from './icons/FeedIcon';
@@ -9,12 +10,14 @@ import ReadsIcon from './icons/ReadsIcon';
 // badge can stay hidden until the first successful fetch.
 interface YouCounts {
   rss: number | null;
+  social: number | null;
   newsletters: number | null;
   bookmarks: number | null;
 }
 
 const EMPTY_COUNTS: YouCounts = {
   rss: null,
+  social: null,
   newsletters: null,
   bookmarks: null,
 };
@@ -24,6 +27,7 @@ const EMPTY_COUNTS: YouCounts = {
 const YOU_ITEMS: Array<{ to: string; label: string; countKey?: keyof YouCounts }> = [
   { to: '/you/account', label: 'Account' },
   { to: '/you/rss', label: 'RSS', countKey: 'rss' },
+  { to: '/you/social', label: 'Social', countKey: 'social' },
   { to: '/you/newsletters', label: 'Newsletters', countKey: 'newsletters' },
   { to: '/you/bookmarks', label: 'Bookmarks', countKey: 'bookmarks' },
   { to: '/you/about', label: 'About' },
@@ -72,7 +76,8 @@ export default function Sidebar() {
       const next = { ...prev };
       if (subscriptionsResult.status === 'fulfilled') {
         const subs = subscriptionsResult.value?.subscriptions ?? [];
-        next.rss = subs.filter((s) => s.type !== 'email').length;
+        next.rss = subs.filter(isRssSubscription).length;
+        next.social = subs.filter(isSocialSubscription).length;
         next.newsletters = subs.filter((s) => s.type === 'email').length;
       } else {
         console.error('Error fetching subscriptions:', subscriptionsResult.reason);

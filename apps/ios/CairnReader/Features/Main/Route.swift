@@ -8,6 +8,7 @@ enum Route: Hashable {
     case account
     case about
     case rss
+    case social
     case newsletters
 }
 
@@ -46,6 +47,8 @@ struct RouteDestination: View {
             AboutView()
         case .rss:
             if let session { SubscriptionListView(session: session, kind: .rss) }
+        case .social:
+            if let session { SubscriptionListView(session: session, kind: .social) }
         case .newsletters:
             if let session { SubscriptionListView(session: session, kind: .newsletters) }
         }

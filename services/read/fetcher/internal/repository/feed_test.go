@@ -51,6 +51,8 @@ func TestFeedRepository_Create_Success(t *testing.T) {
 			feed.ConsecutiveErrorDays,
 			feed.LastErrorAt,
 			feed.LastErrorMessage,
+			feed.SocialPlatform,
+			feed.SocialHandle,
 			sqlmock.AnyArg(), // created_at
 			sqlmock.AnyArg(), // updated_at
 		).
@@ -79,11 +81,13 @@ func TestFeedRepository_GetByID_Success(t *testing.T) {
 			"id", "feed_url", "title", "description", "site_url",
 			"polling_tier", "last_fetched_at", "last_published_at", "next_poll_at",
 			"status", "consecutive_error_days", "last_error_at", "last_error_message",
+			"social_platform", "social_handle",
 			"created_at", "updated_at",
 		}).AddRow(
 			feedID, "https://example.com/feed", title, nil, nil,
 			models.PollingTierActive, nil, nil, now,
 			models.FeedStatusActive, 0, nil, nil,
+			"mastodon", "@alice@example.com",
 			now, now,
 		))
 
@@ -93,6 +97,8 @@ func TestFeedRepository_GetByID_Success(t *testing.T) {
 	assert.Equal(t, feedID, result.ID)
 	assert.Equal(t, "https://example.com/feed", result.FeedURL)
 	assert.Equal(t, &title, result.Title)
+	assert.True(t, result.IsSocial())
+	assert.Equal(t, "@alice@example.com", *result.SocialHandle)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
@@ -134,11 +140,13 @@ func TestFeedRepository_GetByURL_Success(t *testing.T) {
 			"id", "feed_url", "title", "description", "site_url",
 			"polling_tier", "last_fetched_at", "last_published_at", "next_poll_at",
 			"status", "consecutive_error_days", "last_error_at", "last_error_message",
+			"social_platform", "social_handle",
 			"created_at", "updated_at",
 		}).AddRow(
 			feedID, feedURL, nil, nil, nil,
 			models.PollingTierActive, nil, nil, now,
 			models.FeedStatusActive, 0, nil, nil,
+			nil, nil,
 			now, now,
 		))
 
@@ -185,6 +193,8 @@ func TestFeedRepository_Update_Success(t *testing.T) {
 			feed.ConsecutiveErrorDays,
 			feed.LastErrorAt,
 			feed.LastErrorMessage,
+			feed.SocialPlatform,
+			feed.SocialHandle,
 			sqlmock.AnyArg(), // updated_at
 		).
 		WillReturnResult(sqlmock.NewResult(0, 1))
@@ -297,14 +307,15 @@ func TestFeedRepository_GetFeedsDueForPolling_Success(t *testing.T) {
 			"id", "feed_url", "title", "description", "site_url",
 			"polling_tier", "last_fetched_at", "last_published_at", "next_poll_at",
 			"status", "consecutive_error_days", "last_error_at", "last_error_message",
+			"social_platform", "social_handle",
 			"created_at", "updated_at",
 		}).
 			AddRow(uuid.New(), "https://example.com/feed1", nil, nil, nil,
 				models.PollingTierActive, nil, nil, now,
-				models.FeedStatusActive, 0, nil, nil, now, now).
+				models.FeedStatusActive, 0, nil, nil, nil, nil, now, now).
 			AddRow(uuid.New(), "https://example.com/feed2", nil, nil, nil,
 				models.PollingTierModerate, nil, nil, now,
-				models.FeedStatusActive, 0, nil, nil, now, now))
+				models.FeedStatusActive, 0, nil, nil, nil, nil, now, now))
 
 	results, err := repo.GetFeedsDueForPolling(ctx, 10)
 	assert.NoError(t, err)
@@ -327,14 +338,15 @@ func TestFeedRepository_GetFeedsForTierUpdate_Success(t *testing.T) {
 			"id", "feed_url", "title", "description", "site_url",
 			"polling_tier", "last_fetched_at", "last_published_at", "next_poll_at",
 			"status", "consecutive_error_days", "last_error_at", "last_error_message",
+			"social_platform", "social_handle",
 			"created_at", "updated_at",
 		}).
 			AddRow(uuid.New(), "https://example.com/feed1", nil, nil, nil,
 				models.PollingTierActive, nil, &now, now,
-				models.FeedStatusActive, 0, nil, nil, now, now).
+				models.FeedStatusActive, 0, nil, nil, nil, nil, now, now).
 			AddRow(uuid.New(), "https://example.com/feed2", nil, nil, nil,
 				models.PollingTierQuiet, nil, nil, now,
-				models.FeedStatusActive, 0, nil, nil, now, now))
+				models.FeedStatusActive, 0, nil, nil, nil, nil, now, now))
 
 	results, err := repo.GetFeedsForTierUpdate(ctx)
 	assert.NoError(t, err)

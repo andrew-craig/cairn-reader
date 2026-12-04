@@ -28,6 +28,7 @@ type ParsedItem struct {
 	Description string
 	URL         string
 	GUID        string
+	Images      []parse.Image
 }
 
 // Parser handles RSS/Atom feed parsing
@@ -114,5 +115,6 @@ func convertParsedItem(item parse.Item) *ParsedItem {
 		PublishedAt: item.PublishedAt,
 		Description: item.Description,
 		URL:         url,
+		Images:      item.Images,
 	}
 }

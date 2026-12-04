@@ -11,4 +11,5 @@ export * from './utils/date';
 export * from './utils/errors';
 export * from './utils/http';
 export * from './utils/readProgress';
+export * from './utils/social';
 export * from './utils/throttle';

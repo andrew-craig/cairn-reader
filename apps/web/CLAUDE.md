@@ -18,9 +18,12 @@ backend, e.g. `VITE_API_URL=http://localhost:8099`.
 ## Routes
 
 Tabs are Feed | Reads | You (`src/App.tsx`). `/feed` and `/reads` render the same `ArticleList` with `list="feed"` or
-`list="reads"`; items open at `/feed/:id` and `/reads/:id`. Under `/you`: `rss`, `newsletters`, `bookmarks`, `account`
-and `about`. The RSS and Newsletters pages choose Feed or Reads per source (`SourceListToggle`); a change applies to
-new items only. Directly saved links always go to Reads.
+`list="reads"`; items open at `/feed/:id` and `/reads/:id`. Under `/you`: `rss`, `social`, `newsletters`, `bookmarks`, `account`
+and `about`. The RSS, Social and Newsletters pages choose Feed or Reads per source (`SourceListToggle`); a change applies to
+new items only. Directly saved links always go to Reads. RSS and Social both render `FeedSubscriptions`, split by
+`rss_data.social` (followed Mastodon/fediverse and Bluesky accounts). `AddLinkModal` also takes a social handle
+(`@user@host`, `@name.bsky.social`): it is detected as typed, the resolved feed URL is added (Feed by default), and an
+unresolved handle is refused.
 
 `/login?mode=register` opens the Register tab (linked from the hosted marketing site, `apps/site`). On the hosted
 service, Cloudflare serves `/` and the marketing pages, so the web app's `/` route only runs when self-hosted.

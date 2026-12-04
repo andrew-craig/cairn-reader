@@ -323,6 +323,8 @@ consecutive_error_days INTEGER NOT NULL DEFAULT 0
 last_error_at          TIMESTAMP WITH TIME ZONE
 last_error_message     TEXT
 lease_expires_at       TIMESTAMP WITH TIME ZONE      -- Atomic-claim lease; set by GetFeedsDueForPolling, prevents two pollers claiming the same feed concurrently
+social_platform        TEXT                          -- Social account's platform (NodeInfo software name, or 'bluesky'); NULL for ordinary feeds. Set by the fetcher at feed creation, or when an untagged feed is next subscribed to
+social_handle          TEXT                          -- '@user@host' ('@handle' for Bluesky); NULL for ordinary feeds or when unknown
 created_at             TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 updated_at             TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 
@@ -413,9 +415,11 @@ GET  /health/ready                                   → Readiness check (includ
 ```
 POST /api/v1/content/detect                          → Detect if URL is feed or page
      Auth: Bearer <JWT token>
-     Body: {"url": "https://example.com"}
-     Returns: {"url": "...", "type": "feed|page|unknown", "title": "..."}
-     Timeout: 10 seconds
+     Body: {"url": "https://example.com"}  (or a social handle: "@user@host", "@name.bsky.social")
+     Returns: {"url": "...", "type": "feed|page|unknown", "title": "...",
+               "social": {"platform": "...", "handle": "..."}}  (social only for a social account's feed)
+     Note: a handle or social profile URL resolves to the account's feed (see Social Feeds)
+     Timeout: 20 seconds
      Returns: 401 if missing/invalid token
 
 POST /api/v1/content/discover-feed                    → Discover an RSS/Atom feed for a page URL
@@ -505,7 +509,8 @@ GET    /api/v1/content/user/{user_id}/{content_id}/feedback → The user's own r
 GET    /api/v1/content/user/{user_id}/subscriptions  → List all subscriptions (RSS + email) for the user
        Auth: Bearer <JWT token>
        Note: Aggregates results from Ingest RSS and Email Ingest services. Each entry carries its
-       "list"; sources that could not be reached are named in "failed_sources"
+       "list"; sources that could not be reached are named in "failed_sources". A social account's
+       feed is type "rss" with rss_data.social set
 
 PUT    /api/v1/content/user/{user_id}/subscriptions/{type}/{key}/list → Choose Feed or Reads for a source
        Auth: Bearer <JWT token>
@@ -775,6 +780,29 @@ The Ingest RSS Service uses the outbox pattern to ensure reliable content delive
 **Key Files**:
 - `fetcher/internal/worker/outbox_worker.go`
 - `fetcher/internal/client/content_service_client.go`
+
+### Social Feeds
+
+Social accounts (ActivityPub servers such as Mastodon, GoToSocial, Pleroma/Akkoma, Misskey,
+Pixelfed; and Bluesky) are followed through the RSS/Atom feed each account publishes. They are
+ordinary RSS subscriptions (routing, unsubscribe and polling are unchanged) tagged with the
+account, and clients list them under Social instead of RSS. Shared logic lives in
+`pkg/rss/social`.
+
+- **Resolving** (Content Service `POST /content/detect`): `@user@host` → WebFinger profile page →
+  its `<link rel="alternate">` feeds, then `<profile>.rss`; `@name.bsky.social` →
+  `https://bsky.app/profile/{handle}/rss`. Profile URLs (`https://host/@user`,
+  `https://bsky.app/profile/{handle}`) resolve the same way. The first candidate that parses as a
+  feed and classifies as social wins.
+- **Classifying** (`social.Classify`): a bsky.app `/profile/{id}/rss` URL is Bluesky; otherwise
+  the URL must have a per-account feed path (`/@user.rss`, `/@user/feed.rss`, `/users/user.atom`,
+  `/users/user/feed.atom`, ...) on a server whose NodeInfo 2.x lists the `activitypub` protocol.
+  The fetcher classifies a feed when it is created, and an untagged existing feed when someone
+  subscribes to it (feeds that predate tagging); the tag is never taken from a client.
+- **Items** (fetcher): posts have no title and their pages are JavaScript apps, so a social item
+  is stored as the post HTML from the feed plus its attached `media:content` images
+  (`social.PostHTML`), titled from the start of its text (`social.PostTitle`), and the item
+  processor delivers that description instead of fetching the post page.
 
 ### Feed Error Handling
 

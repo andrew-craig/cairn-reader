@@ -13,7 +13,7 @@ import { Colors, Spacing, FontSizes, BorderRadius, FontFamily } from '../constan
 import { HeaderPopover } from './common/HeaderPopover';
 import { ListChoice } from './common/ListChoice';
 import { ReadService } from '../services/read';
-import { ContentList, DetectURLResponse } from '@cairn/shared';
+import { ContentList, DetectURLResponse, isSocialHandle } from '@cairn/shared';
 
 interface AddLinkModalProps {
   visible: boolean;
@@ -38,7 +38,8 @@ export const AddLinkModal: React.FC<AddLinkModalProps> = ({
   const [discovering, setDiscovering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [detectionResult, setDetectionResult] = useState<DetectURLResponse | null>(null);
-  // Where a subscribed feed's new items land. Reads is the backend default.
+  // Where a subscribed feed's new items land. Reads is the backend default;
+  // a social account defaults to Feed (short posts to skim).
   const [feedList, setFeedList] = useState<ContentList>('reads');
 
   // Handle to the in-flight detection so a dismiss can abandon it (detection is
@@ -61,20 +62,23 @@ export const AddLinkModal: React.FC<AddLinkModalProps> = ({
       return;
     }
 
-    // Only detect if URL is valid
-    if (!isValidUrl(url)) {
+    // Only detect a valid URL or a social handle
+    const handle = isSocialHandle(url);
+    if (!handle && !isValidUrl(url)) {
       setDetectionResult(null);
       setDetecting(false);
       return;
     }
 
-    const normalizedUrl = normalizeUrl(url);
+    // A handle goes to detection as typed; detection resolves it to a feed.
+    const normalizedUrl = handle ? url.trim() : normalizeUrl(url);
     const run = { cancelled: false };
     detectRunRef.current = run;
     // The previous URL's result must not describe this one: submitting before
     // re-detection resolves would send a stale type/list (a feed's list on a
     // page is a 400).
     setDetectionResult(null);
+    setFeedList('reads');
 
     const detectURL = async () => {
       setDetecting(true);
@@ -82,6 +86,7 @@ export const AddLinkModal: React.FC<AddLinkModalProps> = ({
         const result = await ReadService.detectURL(normalizedUrl);
         if (!run.cancelled) {
           setDetectionResult(result);
+          if (result.social) setFeedList('feed');
         }
       } catch (err) {
         console.error('URL detection error:', err);
@@ -136,7 +141,13 @@ export const AddLinkModal: React.FC<AddLinkModalProps> = ({
     // submitting without a result would drop the feed type and the Feed/Reads
     // choice (the backend then defaults to Reads). The button shows "Detecting...".
     if (detecting) return;
-    if (!isValidUrl(url)) {
+    // A handle can only be added once detection has resolved it to an account's feed.
+    if (isSocialHandle(url)) {
+      if (!detectionResult?.social) {
+        setError("Couldn't find that account");
+        return;
+      }
+    } else if (!isValidUrl(url)) {
       setError('Please enter a valid URL');
       return;
     }
@@ -145,9 +156,10 @@ export const AddLinkModal: React.FC<AddLinkModalProps> = ({
     setLoading(true);
 
     try {
-      const normalizedUrl = normalizeUrl(url);
+      // A social account (handle or profile URL) is added by its resolved feed URL.
+      const submitUrl = detectionResult?.social ? detectionResult.url : normalizeUrl(url);
       const response = await ReadService.addURL({
-        url: normalizedUrl,
+        url: submitUrl,
         type: detectionResult?.type,
         title: detectionResult?.title ?? undefined,
         // Only feeds have a destination to choose; pages always land in Reads.
@@ -269,9 +281,11 @@ export const AddLinkModal: React.FC<AddLinkModalProps> = ({
   };
 
   const isFeed = detectionResult?.type === 'feed';
+  const isHandle = isSocialHandle(url);
   // In feed mode a page can't be saved: until a feed is detected (including while detection
   // runs), Find feed is the only action. Discovery accepts a feed URL as-is, so that's safe.
-  const showAdd = mode === 'link' || isFeed;
+  // A handle is never a page and has no site to search, so it only offers Add.
+  const showAdd = mode === 'link' || isFeed || isHandle;
 
   // Button text changes based on detection
   const getSubmitButtonText = () => {
@@ -294,7 +308,7 @@ export const AddLinkModal: React.FC<AddLinkModalProps> = ({
                     borderColor: error ? colors.error : 'transparent',
                   }
                 ]}
-                placeholder={mode === 'feed' ? 'Feed or website URL' : 'Add link'}
+                placeholder={mode === 'feed' ? 'Feed, website or @handle' : 'Add link or @handle'}
                 placeholderTextColor={colors.textSecondary}
                 value={url}
                 onChangeText={(text) => {
@@ -345,7 +359,7 @@ export const AddLinkModal: React.FC<AddLinkModalProps> = ({
                 </View>
               )}
 
-              {!isFeed && (
+              {!isFeed && !isHandle && (
                 <View style={styles.buttonWrapper}>
                   <TouchableOpacity
                     style={[

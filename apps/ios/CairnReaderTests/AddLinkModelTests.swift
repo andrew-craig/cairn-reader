@@ -425,6 +425,67 @@ struct AddLinkModelTests {
         #expect(model.error == "Unable to reach the server. Please try again later.")
     }
 
+    // MARK: Social handles
+
+    @Test func aHandleIsDetectedAsTypedAndAddsItsResolvedFeedToFeed() async {
+        let source = Source()
+        source.detect = { _ in
+            DetectURLResponse(
+                url: "https://mastodon.social/@alice.rss", type: .feed, title: "Alice",
+                social: SocialIdentity(platform: "mastodon", handle: "@alice@mastodon.social"))
+        }
+        source.add = { _ in feedResponse(.feed) }
+        let model = source.model(.feed)
+        await enter(" @alice@mastodon.social ", in: model)
+
+        #expect(source.detected == ["@alice@mastodon.social"])
+        #expect(model.list == .feed)
+        #expect(model.showsAdd)
+        #expect(!model.showsFindFeed)
+
+        await model.addURL()
+        #expect(source.added.first?.url == "https://mastodon.social/@alice.rss")
+        #expect(source.added.first?.list == .feed)
+    }
+
+    @Test func aHandleThatResolvesToNothingIsRefused() async {
+        let source = Source()
+        source.detect = { detection($0, .unknown) }
+        let model = source.model(.feed)
+        await enter("@nobody.bsky.social", in: model)
+
+        #expect(model.showsAdd)
+        #expect(!model.showsFindFeed)
+        await model.addURL()
+        #expect(model.error == "Couldn't find that account")
+        #expect(source.added.isEmpty)
+    }
+
+    @Test func anOrdinaryFeedKeepsReadsAfterASocialOne() async {
+        let source = Source()
+        source.detect = { url in
+            url.hasPrefix("@")
+                ? DetectURLResponse(
+                    url: "https://mastodon.social/@alice.rss", type: .feed, title: "Alice",
+                    social: SocialIdentity(platform: "mastodon", handle: "@alice@mastodon.social"))
+                : detection(url, .feed)
+        }
+        let model = source.model(.feed)
+        await enter("@alice@mastodon.social", in: model)
+        #expect(model.list == .feed)
+
+        await enter("https://example.com/rss", in: model)
+        #expect(model.list == .reads)
+    }
+
+    @Test(arguments: [
+        ("@alice@mastodon.social", true), ("alice@mastodon.social", true), ("@alice.bsky.social", true),
+        ("@alice.com", true), ("https://mastodon.social/@alice", false), ("example.com", false), ("@alice", false),
+    ])
+    func recognisesSocialHandles(text: String, isHandle: Bool) {
+        #expect(AddLinkModel.isSocialHandle(text) == isHandle)
+    }
+
     @Test func anInvalidURLIsNotSentToFindFeed() async {
         let source = Source()
         let model = source.model()

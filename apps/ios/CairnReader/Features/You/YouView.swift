@@ -19,6 +19,9 @@ struct YouView: View {
                 NavigationLink(value: Route.rss) {
                     LabeledContent("RSS") { count(model.rssCount) }
                 }
+                NavigationLink(value: Route.social) {
+                    LabeledContent("Social") { count(model.socialCount) }
+                }
                 NavigationLink(value: Route.newsletters) {
                     LabeledContent("Newsletters") { count(model.newslettersCount) }
                 }

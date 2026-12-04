@@ -7,6 +7,7 @@ import './You.css';
 const YOU_ITEMS = [
   { to: '/you/account', label: 'Account' },
   { to: '/you/rss', label: 'RSS' },
+  { to: '/you/social', label: 'Social' },
   { to: '/you/newsletters', label: 'Newsletters' },
   { to: '/you/bookmarks', label: 'Bookmarks' },
   { to: '/you/about', label: 'About' },

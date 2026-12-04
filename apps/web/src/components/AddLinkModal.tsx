@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ContentList, DetectURLResponse, DiscoverFeedResponse } from '@cairn/shared';
+import { isSocialHandle, type ContentList, type DetectURLResponse, type DiscoverFeedResponse } from '@cairn/shared';
 import { ReadService } from '../services/read';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { decodeEntities } from '../utils/decodeEntities';
@@ -37,7 +37,8 @@ export default function AddLinkModal({ onClose, onSuccess, closing = false }: Ad
   const [discovering, setDiscovering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [detectionResult, setDetectionResult] = useState<DetectURLResponse | null>(null);
-  // Where a subscribed feed's new items land. Defaults to Reads, matching the backend default.
+  // Where a subscribed feed's new items land. Defaults to Reads, matching the
+  // backend default, and to Feed for a social account (short posts to skim).
   const [feedList, setFeedList] = useState<ContentList>('reads');
   // Multiple feeds discovered: show inline picker
   const [feedChoices, setFeedChoices] = useState<DiscoverFeedResponse['feeds']>([]);
@@ -76,18 +77,26 @@ export default function AddLinkModal({ onClose, onSuccess, closing = false }: Ad
     // detection can't route (or label) a different URL while this one is pending.
     setDetectionResult(null);
     setFeedList('reads');
-    if (!url.trim() || !isValidUrl(url)) {
+    const handle = isSocialHandle(url);
+    if (!url.trim() || !(handle || isValidUrl(url))) {
+      setDetecting(false);
       return;
     }
-    const normalizedUrl = normalizeUrl(url);
+    // A handle goes to detection as typed; detection resolves it to a feed.
+    const target = handle ? url.trim() : normalizeUrl(url);
+    // Detecting from the edit on, not from when the debounce fires: until then
+    // there is no result, so Add (and Enter) must wait rather than act on none.
+    setDetecting(true);
 
     const runDetect = async () => {
-      setDetecting(true);
       try {
-        const result = await ReadService.detectURL(normalizedUrl);
-        if (!run.cancelled) setDetectionResult(result);
+        const result = await ReadService.detectURL(target);
+        if (!run.cancelled) {
+          setDetectionResult(result);
+          if (result.social) setFeedList('feed');
+        }
       } catch {
-        if (!run.cancelled) setDetectionResult({ url: normalizedUrl, type: 'unknown', title: null });
+        if (!run.cancelled) setDetectionResult({ url: target, type: 'unknown', title: null });
       } finally {
         if (!run.cancelled) setDetecting(false);
       }
@@ -109,16 +118,23 @@ export default function AddLinkModal({ onClose, onSuccess, closing = false }: Ad
   };
 
   const handleSubmit = async () => {
-    if (!isValidUrl(url)) {
+    // A handle can only be added once detection has resolved it to an account's feed.
+    if (isSocialHandle(url)) {
+      if (!detectionResult?.social) {
+        setError("Couldn't find that account");
+        return;
+      }
+    } else if (!isValidUrl(url)) {
       setError('Please enter a valid URL');
       return;
     }
     setError(null);
     setLoading(true);
     try {
-      const normalizedUrl = normalizeUrl(url);
+      // A social account (handle or profile URL) is added by its resolved feed URL.
+      const submitUrl = detectionResult?.social ? detectionResult.url : normalizeUrl(url);
       await ReadService.addURL({
-        url: normalizedUrl,
+        url: submitUrl,
         type: detectionResult?.type,
         title: detectionResult?.title ?? undefined,
         list: detectionResult?.type === 'feed' ? feedList : undefined,
@@ -227,7 +243,7 @@ export default function AddLinkModal({ onClose, onSuccess, closing = false }: Ad
             ref={inputRef}
             type="url"
             className={`add-link-modal__input${error ? ' add-link-modal__input--error' : ''}`}
-            placeholder="Add link"
+            placeholder="Add link or @handle"
             aria-label="URL to add"
             value={url}
             onChange={(e) => handleUrlChange(e.target.value)}
@@ -282,7 +298,7 @@ export default function AddLinkModal({ onClose, onSuccess, closing = false }: Ad
               {getSubmitLabel()}
             </button>
 
-            {detectionResult?.type !== 'feed' && (
+            {detectionResult?.type !== 'feed' && !isSocialHandle(url) && (
               <button
                 type="button"
                 className="add-link-modal__btn add-link-modal__btn--secondary"
