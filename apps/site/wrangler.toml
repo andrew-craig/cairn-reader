@@ -1,0 +1,22 @@
+# The marketing site, served as static assets (no Worker script, so every
+# request is a free static-asset request). It shares the app's hostname: the
+# routes below send only the site's paths here, and every other path (the web
+# app, /api/*, /health/*) goes through Cloudflare to the origin server.
+#
+# Adding a page means adding its route here. Route matching includes the query
+# string, so `cairnreader.app/` misses `/?utm=x`; the hosted Caddy redirects
+# that to bare `/` (infrastructure/docker/prod/Caddyfile).
+name = "cairn-site"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+routes = [
+  { pattern = "cairnreader.app/", zone_name = "cairnreader.app" },
+  { pattern = "cairnreader.app/pricing*", zone_name = "cairnreader.app" },
+  { pattern = "cairnreader.app/privacy*", zone_name = "cairnreader.app" },
+  { pattern = "cairnreader.app/terms*", zone_name = "cairnreader.app" },
+  { pattern = "cairnreader.app/_astro/*", zone_name = "cairnreader.app" },
+]
+
+[assets]
+directory = "./dist"

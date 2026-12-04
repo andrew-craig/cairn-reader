@@ -13,6 +13,19 @@ http://:8080 {
 	}
 
 	# ──────────────────────────────────────────────
+	# Marketing site
+	# ──────────────────────────────────────────────
+	# Cloudflare serves the marketing site (apps/site) on this hostname for its
+	# own paths; those requests never reach this proxy. Its route for "/" can't
+	# match a query string, so "/?utm_source=x" lands here: send it to bare "/"
+	# (dropping the query) for Cloudflare to serve.
+	@rootWithQuery {
+		path /
+		expression `{query} != ""`
+	}
+	redir @rootWithQuery / 302
+
+	# ──────────────────────────────────────────────
 	# Block internal/admin endpoints from public access
 	# ──────────────────────────────────────────────
 	handle /api/v1/internal/* {

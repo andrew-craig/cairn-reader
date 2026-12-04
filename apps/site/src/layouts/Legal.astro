@@ -1,0 +1,18 @@
+---
+// Layout for the Markdown legal pages (privacy, terms).
+import Base from './Base.astro';
+
+interface Props {
+  frontmatter: { title: string; description: string; updated: string };
+}
+
+const { frontmatter } = Astro.props;
+---
+
+<Base title={`${frontmatter.title} · Cairn`} description={frontmatter.description}>
+  <article class="container prose">
+    <h1>{frontmatter.title}</h1>
+    <p class="muted">Last updated {frontmatter.updated}</p>
+    <slot />
+  </article>
+</Base>

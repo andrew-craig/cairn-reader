@@ -22,6 +22,9 @@ Tabs are Feed | Reads | You (`src/App.tsx`). `/feed` and `/reads` render the sam
 and `about`. The RSS and Newsletters pages choose Feed or Reads per source (`SourceListToggle`); a change applies to
 new items only. Directly saved links always go to Reads.
 
+`/login?mode=register` opens the Register tab (linked from the hosted marketing site, `apps/site`). On the hosted
+service, Cloudflare serves `/` and the marketing pages, so the web app's `/` route only runs when self-hosted.
+
 ## Commands
 
 Run from the repo root with `-w @cairn/web` (npm workspace), or from `apps/web`: `npm run dev`, `build`

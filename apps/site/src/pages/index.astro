@@ -1,0 +1,132 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base
+  title="Cairn · A calm home for everything you mean to read"
+  description="Cairn brings your saved articles, RSS feeds and email newsletters into one clean reader on iPhone, Android and the web."
+>
+  <script is:inline slot="head">
+    // Signed-in visitors go straight to the app. Same check as the web app's
+    // RootRedirect: an access token in localStorage (shared, same origin).
+    try {
+      if (localStorage.getItem('@cairn:access_token')) location.replace('/reads');
+    } catch {}
+  </script>
+
+  <section class="hero container">
+    <h1>Everything you mean to read, in one calm place</h1>
+    <p class="lede">
+      Cairn brings the articles you save, the RSS feeds you follow and the newsletters you subscribe to into
+      one clean reader on iPhone, Android and the web.
+    </p>
+    <div class="actions">
+      <a class="button" href="/login?mode=register">Get started</a>
+      <a class="button button--secondary" href="/login">Sign in</a>
+    </div>
+    <p class="note">Free while Cairn is in beta.</p>
+  </section>
+
+  <section class="section container">
+    <div class="section__header">
+      <h2>Skim the Feed. Keep the Reads.</h2>
+      <p>
+        Not everything deserves the same attention. Cairn gives you two lists, and you decide where each source
+        goes.
+      </p>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <span class="label">Feed</span>
+        <h3>For skimming</h3>
+        <p>
+          Headlines from sources you browse rather than read cover to cover. Anything you don't favourite clears
+          itself out after 30 days, so the Feed never turns into a backlog.
+        </p>
+      </div>
+      <div class="card">
+        <span class="label">Reads</span>
+        <h3>Your library</h3>
+        <p>
+          The things you actually want to read, or decide on. Nothing expires. Track your progress, favourite and
+          archive as you go. Links you save always land here.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section container">
+    <div class="section__header">
+      <h2>Bring it all in</h2>
+      <p>One place for the reading that's currently scattered across tabs, apps and your inbox.</p>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h3>Saved links</h3>
+        <p>Save any article from the web or your phone and read it later, cleaned up and ready.</p>
+      </div>
+      <div class="card">
+        <h3>RSS feeds</h3>
+        <p>Follow any blog or publication with an RSS feed. New posts arrive on their own.</p>
+      </div>
+      <div class="card">
+        <h3>Newsletters</h3>
+        <p>
+          Get your own Cairn email address. Subscribe with it and newsletters arrive in Cairn instead of your
+          inbox.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section container">
+    <div class="section__header">
+      <h2>Made for reading</h2>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h3>Just the article</h3>
+        <p>Ads, navigation and clutter are stripped out. Images and formatting stay.</p>
+      </div>
+      <div class="card">
+        <h3>Pick up where you left off</h3>
+        <p>Your place in every article, and what you've read, follows you across devices.</p>
+      </div>
+      <div class="card">
+        <h3>Read offline</h3>
+        <p>On iPhone and Android, your Reads are stored on the device, ready for the train or the plane.</p>
+      </div>
+      <div class="card">
+        <h3>Your reading is yours</h3>
+        <p>No ads, no selling your data and no tracking what you read for advertising.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section container">
+    <div class="callout">
+      <h2>Rather run it yourself?</h2>
+      <p>
+        The code is public, and Cairn runs on your own server as a single container alongside PostgreSQL. The
+        apps work with your server too.
+      </p>
+      <div class="actions">
+        <a
+          class="button button--secondary"
+          href="https://github.com/andrew-craig/cairn-reader/tree/main/infrastructure/docker/selfhost"
+          >Self-hosting guide</a
+        >
+      </div>
+    </div>
+  </section>
+
+  <section class="section container">
+    <div class="section__header">
+      <h2>Start reading with Cairn</h2>
+      <p>Create an account in a few seconds. It's free while we're in beta.</p>
+    </div>
+    <div class="actions">
+      <a class="button" href="/login?mode=register">Get started</a>
+    </div>
+  </section>
+</Base>
