@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import Synchronization
 import Testing
+import WebKit
 @testable import CairnReader
 
 // Re-expression of apps/mobile/src/screens/ReadArticleDetailScreen.test.tsx and
@@ -52,8 +53,9 @@ private func article(
 }
 
 @MainActor
-private func scroll(_ offset: Double, hasDragged: Bool = true) -> ReaderModel.Scroll {
-    ReaderModel.Scroll(offset: offset, viewport: 100, contentHeight: 1000, hasLoaded: true, hasDragged: hasDragged)
+private func scroll(_ offset: Double, isUserScrolling: Bool = true) -> ReaderModel.Scroll {
+    ReaderModel.Scroll(
+        offset: offset, viewport: 100, contentHeight: 1000, hasLoaded: true, isUserScrolling: isUserScrolling)
 }
 
 /// Runs `operation` as the view's `.task` does. Cancel the returned task at the end of the test.
@@ -327,7 +329,7 @@ struct ReaderModelTests {
         #expect(try await harness.session.articles.getById("a1")?.readAt == readAt)
     }
 
-    /// The rule "do not persist the pre-restore offset": readings taken before the user drags
+    /// The rule "do not persist the pre-restore offset": readings the user did not scroll to
     /// (the web view's restore) neither save nor complete, and leaving without a confirmed
     /// position saves nothing.
     @Test func thePreRestoreOffsetIsNeverSaved() async throws {
@@ -335,8 +337,8 @@ struct ReaderModelTests {
         try await store(article(scrollPosition: 0.5))
         let model = makeModel(article(scrollPosition: 0.5))
 
-        model.scrolled(scroll(0, hasDragged: false))
-        model.scrolled(scroll(900, hasDragged: false))
+        model.scrolled(scroll(0, isUserScrolling: false))
+        model.scrolled(scroll(900, isUserScrolling: false))
         await model.leave()
 
         try await Task.sleep(for: .milliseconds(50))
@@ -378,17 +380,18 @@ struct ReaderModelTests {
 
     /// The web view reports readings at load, before the page's layout reaches the
     /// scroll view, when the content height is about the viewport's and the reading looks like
-    /// the end of the article. Until the page has loaded and the user has dragged, no reading
-    /// completes the article or saves a position.
+    /// the end of the article. Until the page has loaded, and while the user is not scrolling,
+    /// no reading completes the article or saves a position.
     @Test func aPreLayoutReadingNeitherCompletesNorSaves() async throws {
         server.online.withLock { $0 = false }
         try await store(article())
         let model = makeModel(article())
 
-        for (hasLoaded, hasDragged) in [(false, false), (true, false), (false, true)] {
+        for (hasLoaded, isUserScrolling) in [(false, false), (true, false), (false, true)] {
             model.scrolled(
                 ReaderModel.Scroll(
-                    offset: 0, viewport: 700, contentHeight: 701, hasLoaded: hasLoaded, hasDragged: hasDragged))
+                    offset: 0, viewport: 700, contentHeight: 701, hasLoaded: hasLoaded,
+                    isUserScrolling: isUserScrolling))
         }
         await model.leave()
 
@@ -409,7 +412,7 @@ struct ReaderModelTests {
 
         // The page's load reports first, then the user drags to 40%.
         model.scrolled(
-            ReaderModel.Scroll(offset: 0, viewport: 700, contentHeight: 700, hasLoaded: true, hasDragged: false))
+            ReaderModel.Scroll(offset: 0, viewport: 700, contentHeight: 700, hasLoaded: true, isUserScrolling: false))
         model.scrolled(scroll(400))
         await model.leave()
 
@@ -419,6 +422,37 @@ struct ReaderModelTests {
         #expect(saved.isPartiallyRead)
         #expect(try outbox()["status"] == nil)
         #expect(makeModel(saved).restoreFraction == 0.4)
+    }
+
+    /// When WebKit's content process dies, WebKit moves the scroll view to the top and shrinks
+    /// the content to about one screen before the web view is told. Those readings are WebKit's,
+    /// not the user's, even after the user has dragged: the position the reader had is kept.
+    @Test func aScrollResetByWebKitAfterADragKeepsThePosition() async throws {
+        server.online.withLock { $0 = false }
+        try await store(article(scrollPosition: 0.5))
+        let model = makeModel(article(scrollPosition: 0.5))
+        let coordinator = ArticleWebView(
+            html: "", restoreFraction: { model.restoreFraction }, onScroll: { model.scrolled($0) },
+            onLink: { _, _ in }
+        ).makeCoordinator()
+        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 400, height: 672))
+        let scrollView = webView.scrollView
+        scrollView.contentSize = CGSize(width: 400, height: 24130)
+        scrollView.contentOffset.y = 12065
+        coordinator.webView(webView, didFinish: nil)
+        coordinator.scrollViewWillBeginDragging(scrollView)
+
+        // The reset, as WebKit reports it before `webViewWebContentProcessDidTerminate`.
+        scrollView.contentOffset.y = 0
+        coordinator.scrollViewDidScroll(scrollView)
+        scrollView.contentSize = CGSize(width: 400, height: 874)
+        coordinator.scrollViewDidScroll(scrollView)
+        await model.leave()
+
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(try outbox().isEmpty)
+        #expect(try await harness.session.articles.getById("a1")?.scrollPosition == 0.5)
+        #expect(model.restoreFraction == 0.5)
     }
 }
 
