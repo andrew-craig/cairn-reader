@@ -201,6 +201,17 @@ If `semble` is not on `$PATH`, use `uvx --from "semble[mcp]" semble` in its plac
 6. Use grep only when you need exhaustive literal matches or quick confirmation of an exact string.
 
 
+### Test Account
+
+A shared test account exists for checking signed-in flows on web, iOS and Android. Its details are in the environment:
+
+- `TEST_ACCOUNT_URL`: the server the account is on; point the app at it before logging in
+- `TEST_ACCOUNT_EMAIL`
+- `TEST_ACCOUNT_PASSWORD`
+
+Use it instead of creating accounts. If the variables are not set, ask the user. This repo is public: never commit the values or paste them into PRs, issues or chat.
+
+
 ### Task Tracking
 
 ALL tasks are tracked in **Linear**, team **Andrew-cairn** (key `AND`), through the Linear MCP tools (`mcp__Linear__*`).
