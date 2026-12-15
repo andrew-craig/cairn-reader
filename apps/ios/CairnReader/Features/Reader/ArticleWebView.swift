@@ -49,11 +49,17 @@ struct ArticleWebView: UIViewRepresentable {
         private weak var webView: WKWebView?
         private var loadedHTML: String?
         private var restoreFraction = 0.0
+        /// Counts the loads, so a reading is delivered only while the page it was taken from is
+        /// the one loaded.
+        private var loadCount = 0
         /// The page and its images have loaded (`didFinish`).
         private var hasLoaded = false
-        /// The user has dragged since the page started loading: the restore ends, and readings
-        /// count from here.
+        /// The user has dragged since the page started loading (or tapped the status bar): the
+        /// restore ends.
         private var hasDragged = false
+        /// A status-bar tap is scrolling the page to the top: the user's scroll, though the scroll
+        /// view is not tracking, dragging or decelerating.
+        private var isScrollingToTop = false
         private var contentSizeObservation: NSKeyValueObservation?
         /// Where the last touch went down, for the link it activates.
         let touches = TouchDownRecognizer()
@@ -73,9 +79,11 @@ struct ArticleWebView: UIViewRepresentable {
         func load(_ html: String) {
             guard let webView, html != loadedHTML else { return }
             loadedHTML = html
+            loadCount += 1
             restoreFraction = parent.restoreFraction()
             hasLoaded = false
             hasDragged = false
+            isScrollingToTop = false
             webView.loadHTMLString(html, baseURL: ReaderResources.baseURL)
         }
 
@@ -105,15 +113,41 @@ struct ArticleWebView: UIViewRepresentable {
         /// Once the user drags, the restore stops: they are never pulled away from where they went.
         func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
             hasDragged = true
+            isScrollingToTop = false
         }
 
+        /// A status-bar tap: the user's scroll, so it ends the restore and its readings count.
+        func scrollViewShouldScrollToTop(_ scrollView: UIScrollView) -> Bool {
+            hasDragged = true
+            isScrollingToTop = true
+            return true
+        }
+
+        /// UIKit also calls this when a touch stops the scroll on its way.
+        func scrollViewDidScrollToTop(_ scrollView: UIScrollView) {
+            report(scrollView)
+            isScrollingToTop = false
+        }
+
+        /// Delivers a reading on the next turn of the main loop, unless the page was loaded again
+        /// by then. When the content process dies, WebKit resets the offset and content height and
+        /// then calls `webViewWebContentProcessDidTerminate`, all in one turn, so that reset is
+        /// dropped even while the user is scrolling.
         private func report(_ scrollView: UIScrollView) {
             let scroll = self.scroll(of: scrollView)
             guard scroll.viewport > 0, scroll.contentHeight > 0 else { return }
-            parent.onScroll(scroll)
+            let load = loadCount
+            Task {
+                guard load == loadCount else { return }
+                parent.onScroll(scroll)
+            }
         }
 
-        /// The geometry measured from the top of the content, inside the bars' insets.
+        /// The geometry measured from the top of the content, inside the bars' insets. Whether the
+        /// user is scrolling is read from the scroll view at each reading, as the web view moves the
+        /// page by itself after a drag too. It takes a drag (or status-bar tap) since the load: a
+        /// touch that outlives a reload is still tracking while the new page has no layout yet,
+        /// which reads as the end of the article.
         private func scroll(of scrollView: UIScrollView) -> ReaderModel.Scroll {
             let insets = scrollView.adjustedContentInset
             return ReaderModel.Scroll(
@@ -121,7 +155,9 @@ struct ArticleWebView: UIViewRepresentable {
                 viewport: scrollView.bounds.height - insets.top - insets.bottom,
                 contentHeight: scrollView.contentSize.height,
                 hasLoaded: hasLoaded,
-                hasDragged: hasDragged)
+                isUserScrolling: hasDragged
+                    && (scrollView.isTracking || scrollView.isDragging || scrollView.isDecelerating
+                        || isScrollingToTop))
         }
 
         // MARK: Navigation
@@ -143,7 +179,7 @@ struct ArticleWebView: UIViewRepresentable {
         /// The page and its images have loaded. Their layout may not have reached the scroll view
         /// yet (the content size can still be the viewport's, which reads as the end of the
         /// article), so this neither ends the restore nor confirms a reading by itself:
-        /// readings count once the user has also dragged.
+        /// readings count only while the user is also scrolling.
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             hasLoaded = true
             report(webView.scrollView)

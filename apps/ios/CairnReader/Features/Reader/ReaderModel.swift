@@ -32,11 +32,12 @@ final class ReaderModel {
         var contentHeight: Double
         /// The page and its images have loaded (`didFinish`); before that the content still grows.
         var hasLoaded: Bool
-        /// The user has dragged the page. Before that every reading is the web view's own (the
-        /// layout at load, the insets, the restore), not where the reader went: one taken before
-        /// the page's layout reaches the scroll view has a content height of about the viewport,
-        /// which reads as the end of the article, and an offset that is not the saved one.
-        var hasDragged: Bool
+        /// The user is scrolling the page (touching, dragging or flinging it, or a status-bar tap
+        /// is taking it to the top). Every other reading is the web view's own, not where the
+        /// reader went: the layout at load, the insets, the restore, or WebKit's reset to the top
+        /// when its content process dies. One taken before the page's layout reaches the scroll
+        /// view has a content height of about the viewport, which reads as the end of the article.
+        var isUserScrolling: Bool
     }
 
     /// The route's value with the reader's own edits, for an article the store does not hold.
@@ -172,10 +173,10 @@ final class ReaderModel {
     }
 
     /// Takes a reading of the scroll geometry. Only a reading taken once the page has loaded and
-    /// the user has dragged counts: it is saved, at most once per `saveInterval`, and marks the
-    /// article completed once `completedThreshold` of it has been read.
+    /// while the user is scrolling counts: it is saved, at most once per `saveInterval`, and marks
+    /// the article completed once `completedThreshold` of it has been read.
     func scrolled(_ scroll: Scroll) {
-        guard tracksProgress, scroll.hasLoaded, scroll.hasDragged, scroll.contentHeight > 0 else { return }
+        guard tracksProgress, scroll.hasLoaded, scroll.isUserScrolling, scroll.contentHeight > 0 else { return }
         let fraction = min(max(scroll.offset / scroll.contentHeight, 0), 1)
         restoreFraction = fraction
         hasScrolled = true
