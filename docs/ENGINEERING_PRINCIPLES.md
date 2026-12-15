@@ -901,7 +901,7 @@ func Load() (*Config, error) {
 ```typescript
 // ✅ GOOD: apps/mobile/src/config/storage.ts
 // The backend the mobile app ships against by default.
-export const DEFAULT_SERVER_URL = 'https://cairn.seatrain.net';
+export const DEFAULT_SERVER_URL = 'https://cairnreader.app';
 ```
 
 **Secrets Management:**

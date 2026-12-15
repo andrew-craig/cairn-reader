@@ -61,13 +61,13 @@ backend over REST with JWT bearer auth.
 
 ```
 Desktop Browser (React SPA)
-  → REST + JWT bearer  →  Existing Cairn backend (cairn.seatrain.net by default)
+  → REST + JWT bearer  →  Existing Cairn backend (cairnreader.app by default)
                           ├── User Service   (auth, account)
                           └── Read Service    (content, subscriptions, newsletters)
 ```
 
 - The web app uses the **same base URL and endpoints** as mobile (default
-  `https://cairn.seatrain.net`, configurable). All endpoints are unchanged.
+  `https://cairnreader.app`, configurable). All endpoints are unchanged.
 - Authentication is JWT bearer (RS256), identical to mobile: access token + refresh
   token, with proactive refresh and 401-retry fallback.
 - No new backend, no new database access. The web app is a pure API consumer.
@@ -378,7 +378,7 @@ instead must:
 
 ### Configuration
 
-- Server base URL configurable, defaulting to `https://cairn.seatrain.net`
+- Server base URL configurable, defaulting to `https://cairnreader.app`
   (mobile `DEFAULT_SERVER_URL`), with the same normalization rules (`config/api.ts`).
   Expose this in settings for self-hosting parity, persisted in `localStorage`.
 
