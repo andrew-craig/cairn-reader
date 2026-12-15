@@ -26,7 +26,9 @@ The app is then served at `http://localhost:5173`.
 
 ## 2. Test account
 
-From `apps/web/CLAUDE.md` — a real seeded account on the default backend.
+The shared test account is not committed (this repo is public). It lives in the
+owner's uncommitted `CLAUDE.local.md` at the repo root; if it isn't in your
+context, ask the user for it.
 Log in through the app's normal login form (`#email`, `#password` inputs,
 then a `button[type="submit"]`) — there's no separate auth API shortcut.
 
