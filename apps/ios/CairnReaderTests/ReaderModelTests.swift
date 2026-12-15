@@ -454,6 +454,52 @@ struct ReaderModelTests {
         #expect(try await harness.session.articles.getById("a1")?.scrollPosition == 0.5)
         #expect(model.restoreFraction == 0.5)
     }
+
+    /// The same death with the user's finger on the page, where WebKit's reset reads as the user
+    /// scrolling, and so does the reloaded page before its layout, which looks like the end of the
+    /// article: the position is kept and the article is not completed.
+    @Test func aContentProcessDeathDuringADragKeepsThePosition() async throws {
+        server.online.withLock { $0 = false }
+        try await store(article(scrollPosition: 0.4))
+        let model = makeModel(article(scrollPosition: 0.4))
+        let coordinator = ArticleWebView(
+            html: "", restoreFraction: { model.restoreFraction }, onScroll: { model.scrolled($0) },
+            onLink: { _, _ in }
+        ).makeCoordinator()
+        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 400, height: 672))
+        coordinator.attach(webView)
+        coordinator.load("<p>Body</p>")
+        coordinator.webView(webView, didFinish: nil)
+        let scrollView = DraggedScrollView(frame: webView.frame)
+        func scroll(to offset: Double, contentHeight: Double) {
+            scrollView.contentSize = CGSize(width: 400, height: contentHeight)
+            scrollView.contentOffset.y = offset
+            coordinator.scrollViewDidScroll(scrollView)
+        }
+        coordinator.scrollViewWillBeginDragging(scrollView)
+        scroll(to: 12065, contentHeight: 24130)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(model.restoreFraction == 0.5)
+
+        // The reset and the delegate call come in one turn of the main loop.
+        scroll(to: 0, contentHeight: 24130)
+        scroll(to: 0, contentHeight: 874)
+        coordinator.webViewWebContentProcessDidTerminate(webView)
+        // The reloaded page, with the finger still down.
+        coordinator.webView(webView, didFinish: nil)
+        scroll(to: 0, contentHeight: 672)
+        try await Task.sleep(for: .milliseconds(50))
+        await model.leave()
+
+        #expect(model.restoreFraction == 0.5)
+        #expect(try await harness.session.articles.getById("a1")?.scrollPosition == 0.5)
+        #expect(try outbox()["status"] == nil)
+    }
+}
+
+/// A scroll view the user is dragging.
+private final class DraggedScrollView: UIScrollView {
+    override var isDragging: Bool { true }
 }
 
 /// The page's header and body; the byline cases ported from ArticleContent.test.tsx.
