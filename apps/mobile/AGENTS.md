@@ -117,7 +117,7 @@ Auth/user endpoints used by the shared and mobile `AuthService`: `/api/v1/auth/{
 
 ## Configuration
 
-- **Server URL**: a single backend origin. Default `DEFAULT_SERVER_URL` in `src/config/storage.ts` (`https://cairn.seatrain.net`); users override it at runtime from the Login screen (persisted under `@cairn:server_url`; switching server wipes the session keys). `src/config/init.ts` must be imported first in `index.js` so the shared layer is configured before use.
+- **Server URL**: a single backend origin. Default `DEFAULT_SERVER_URL` in `src/config/storage.ts` (`https://cairnreader.app`); users override it at runtime from the Login screen (persisted under `@cairn:server_url`; switching server wipes the session keys). `src/config/init.ts` must be imported first in `index.js` so the shared layer is configured before use.
 - **Local backend**: use the [self-hosted stack](/infrastructure/docker/selfhost/README.md), which serves all services on `http://localhost:8099`. Android emulator: `http://10.0.2.2:8099` (or the machine's LAN IP).
 - **Expo**: `app.json` (Android package `com.cairnapp.cairnreader`, plugins `expo-web-browser`, `expo-font`, `expo-sqlite`, translucent Android status bar). There are no `EXPO_PUBLIC_*` variables.
 

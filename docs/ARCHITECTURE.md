@@ -184,7 +184,7 @@ flowchart LR
     You --> Bookmarks
 ```
 
-The app talks to a single backend server URL (defaulting to `https://cairn.seatrain.net`, overridable per-device) rather than per-service hosts; the ports above are the underlying services that URL's `/api/v1/...` paths route to in the dev `docker-compose` environment.
+The app talks to a single backend server URL (defaulting to `https://cairnreader.app`, overridable per-device) rather than per-service hosts; the ports above are the underlying services that URL's `/api/v1/...` paths route to in the dev `docker-compose` environment.
 
 ### Offline Reading
 

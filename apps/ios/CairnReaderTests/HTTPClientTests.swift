@@ -13,7 +13,7 @@ struct HTTPClientTests {
             #expect(request.httpMethod == "PUT")
             #expect(
                 request.url?.absoluteString
-                    == "https://cairn.seatrain.net/api/v1/content/user/user-1/content-1/feedback?a=1&b=two%20words")
+                    == "https://cairnreader.app/api/v1/content/user/user-1/content-1/feedback?a=1&b=two%20words")
             #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer token")
             #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
             let body = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any]
@@ -92,7 +92,7 @@ struct ServerConfigTests {
     let defaults = UserDefaults(suiteName: UUID().uuidString)!
 
     @Test func defaultsToCairn() {
-        #expect(ServerConfig(defaults: defaults).url.absoluteString == "https://cairn.seatrain.net")
+        #expect(ServerConfig(defaults: defaults).url.absoluteString == "https://cairnreader.app")
     }
 
     @Test(arguments: [
@@ -101,8 +101,8 @@ struct ServerConfigTests {
         ("http://localhost:8080/", "http://localhost:8080"),
         ("HTTPS://Cairn.example.com", "HTTPS://Cairn.example.com"),
         ("https:/cairn.example.com", "https://cairn.example.com"),
-        ("https://", "https://cairn.seatrain.net"),
-        ("", "https://cairn.seatrain.net"),
+        ("https://", "https://cairnreader.app"),
+        ("", "https://cairnreader.app"),
     ] as [(String, String)])
     func normalizes(input: String, expected: String) {
         #expect(ServerConfig.normalize(input).absoluteString == expected)
