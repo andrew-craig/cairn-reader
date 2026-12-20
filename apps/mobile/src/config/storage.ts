@@ -8,7 +8,7 @@ import type { StorageAdapter } from '@cairn/shared';
 
 // The backend the mobile app ships against by default. Unlike web (which serves
 // the API from its own origin), the mobile build talks to a fixed backend.
-export const DEFAULT_SERVER_URL = 'https://cairn.seatrain.net';
+export const DEFAULT_SERVER_URL = 'https://cairnreader.app';
 
 // AsyncStorage-backed implementation of the shared StorageAdapter.
 export const asyncStorageAdapter: StorageAdapter = {

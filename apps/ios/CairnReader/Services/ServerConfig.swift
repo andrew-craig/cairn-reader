@@ -3,7 +3,7 @@ import Foundation
 /// The backend the app talks to: `defaultURL` unless the user saved another server, which is
 /// kept in the App Group's `UserDefaults` so a share extension sees the same server.
 nonisolated struct ServerConfig: Sendable {
-    static let defaultURL = URL(string: "https://cairn.seatrain.net")!
+    static let defaultURL = URL(string: "https://cairnreader.app")!
     private static let key = "serverURL"
 
     // UserDefaults is documented as thread-safe but not marked Sendable.
