@@ -12,6 +12,8 @@ jobs:
   build-and-test:
     name: Build and Test
     runs-on: macos-26
+    # A run takes about 6 minutes; a hung test run fails here instead of at GitHub's 6 hours.
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: apps/ios

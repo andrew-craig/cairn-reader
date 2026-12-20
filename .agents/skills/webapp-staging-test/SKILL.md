@@ -11,13 +11,14 @@ MCP tool in this environment — don't look for one or install one. Use the
 globally-installed Playwright package instead (see below).
 
 The backend URL is not committed anywhere in this repo — it points at a
-personal environment. **Ask the user for it** if it wasn't given to you.
+personal environment. It is in the environment as `TEST_ACCOUNT_URL`; if that
+isn't set, **ask the user for it**.
 
 ## 1. Point the dev server at the backend
 
 ```bash
 cp apps/web/.env.example apps/web/.env   # gitignored, safe to overwrite
-# edit apps/web/.env: VITE_API_URL=<backend URL the user gave you>
+# edit apps/web/.env: VITE_API_URL=<value of TEST_ACCOUNT_URL>
 cd apps/web && npm install               # if node_modules isn't already present
 npm run dev -- --port 5173               # leave running in the background
 ```
@@ -26,9 +27,9 @@ The app is then served at `http://localhost:5173`.
 
 ## 2. Test account
 
-The shared test account is not committed (this repo is public). It lives in the
-owner's uncommitted `CLAUDE.local.md` at the repo root; if it isn't in your
-context, ask the user for it.
+The shared test account is not committed (this repo is public). Its credentials
+are in the environment as `TEST_ACCOUNT_EMAIL` and `TEST_ACCOUNT_PASSWORD`; if
+they aren't set, ask the user.
 Log in through the app's normal login form (`#email`, `#password` inputs,
 then a `button[type="submit"]`) — there's no separate auth API shortcut.
 

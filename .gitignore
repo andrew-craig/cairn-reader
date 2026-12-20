@@ -57,7 +57,7 @@ web-build/
 # @generated expo-cli sync
 /.expo/
 
-# Local agent notes (hold the dev test account)
+# Local agent notes
 CLAUDE.local.md
 
 # Temporary files created by Metro to check the health of the file watcher
