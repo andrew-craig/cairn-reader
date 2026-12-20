@@ -466,7 +466,7 @@ struct ReaderModelTests {
             html: "", restoreFraction: { model.restoreFraction }, onScroll: { model.scrolled($0) },
             onLink: { _, _ in }
         ).makeCoordinator()
-        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 400, height: 672))
+        let webView = UnloadedWebView(frame: CGRect(x: 0, y: 0, width: 400, height: 672))
         coordinator.attach(webView)
         coordinator.load("<p>Body</p>")
         coordinator.webView(webView, didFinish: nil)
@@ -500,6 +500,13 @@ struct ReaderModelTests {
 /// A scroll view the user is dragging.
 private final class DraggedScrollView: UIScrollView {
     override var isDragging: Bool { true }
+}
+
+/// A web view that never loads a page. A real load starts WebKit's content process from the main
+/// actor, which the whole suite shares, and stalls the suite on a loaded runner; the coordinator's
+/// own `load` bookkeeping is what these tests check.
+private final class UnloadedWebView: WKWebView {
+    override func loadHTMLString(_ string: String, baseURL: URL?) -> WKNavigation? { nil }
 }
 
 /// The page's header and body; the byline cases ported from ArticleContent.test.tsx.
