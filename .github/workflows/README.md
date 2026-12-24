@@ -35,6 +35,7 @@ The prod stack (`infrastructure/docker/prod/docker-compose.yml`) pulls these ima
 
 - `go-checks.yml` (Go Checks): formatting, `go vet`, builds, tests and integration tests for `cmd/`, `services/` and `pkg/`
 - `web-checks.yml` (Web App Checks): `tsc`, ESLint and Vitest for `apps/web` and `apps/shared`
+- `koreader-checks.yml` (KOReader Plugin Checks): luacheck and busted for `apps/koreader`
 - `design-tokens.yml` (Design Tokens): fails if the generated color files differ from `design/tokens/colors.json`, see [design/tokens/README.md](/design/tokens/README.md)
 - `selfhost-compose-smoke.yml` (Selfhost Compose Smoke Test): builds the selfhost image and smoke-tests its Compose setup
 

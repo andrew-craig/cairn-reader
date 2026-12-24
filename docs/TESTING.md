@@ -421,6 +421,16 @@ xcodebuild test -project CairnReader.xcodeproj -scheme CairnReader \
 
 Sessions without a Mac rely on the `ios-checks.yml` workflow. See [iOS App](/apps/ios/CLAUDE.md#build-and-test).
 
+### KOReader Plugin
+
+`apps/koreader/spec` holds unit tests (busted on LuaJIT) for logic that doesn't need KOReader's UI:
+
+```bash
+cd apps/koreader && busted
+```
+
+See [KOReader Plugin](/apps/koreader/CLAUDE.md) for installing the tools and running the plugin in KOReader.
+
 ---
 
 ## Test Helpers and Utilities
@@ -514,6 +524,7 @@ Workflows live in `.github/workflows/`; test-related ones are:
 | `web-checks.yml` | `tsc --noEmit`, ESLint, `npx vitest run` for `apps/web`, and `tsc` + `vitest run` for `apps/shared` |
 | `mobile-checks.yml` | `tsc --noEmit`, ESLint, `npx jest --ci --coverage`, an Expo Android bundle export, and `knip` (dead code) for `apps/mobile` |
 | `ios-checks.yml` | `xcodebuild build` and `xcodebuild test` for `apps/ios` on an iOS 26 simulator (`macos-26` runner) |
+| `koreader-checks.yml` | luacheck and busted for the KOReader plugin in `apps/koreader` |
 | `selfhost-compose-smoke.yml` | Builds the self-host image, starts `infrastructure/docker/selfhost` with Docker Compose and checks `/health/live` |
 | `docker-build-*.yml` (per service) | On pull requests, builds the service image without pushing; on `main` and `v*` tags, pushes it to GHCR |
 
