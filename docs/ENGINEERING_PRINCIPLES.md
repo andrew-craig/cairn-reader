@@ -374,7 +374,7 @@ Other Services:
 ```go
 // Generate token pair (User Service)
 func (j *JWTManager) GenerateTokenPair(userID string) (*TokenPair, error) {
-    // Access token: short-lived (60 min default), contains user_id claim
+    // Access token: short-lived (15 min default), contains user_id claim
     accessToken, err := j.GenerateAccessToken(userID)
 
     // Refresh token: long-lived (30 days default), random string hashed before storage
@@ -403,7 +403,7 @@ func (v *Validator) ValidateToken(tokenString string) (*Claims, error) {
 ```
 
 **Token Lifetime:**
-- Access Token: 60 minutes by default (`JWT_ACCESS_TOKEN_EXPIRY`; short-lived, cannot be revoked)
+- Access Token: 15 minutes by default (`JWT_ACCESS_TOKEN_EXPIRY`; short-lived, cannot be revoked)
 - Refresh Token: 30 days by default (`JWT_REFRESH_TOKEN_EXPIRY`; stored in DB, can be revoked)
 
 **Files:**

@@ -15,12 +15,20 @@ import (
 
 	pkgauth "github.com/andrew-craig/cairn-reader/pkg/auth"
 	userAuth "github.com/andrew-craig/cairn-reader/services/users/internal/auth"
+	"github.com/andrew-craig/cairn-reader/services/users/internal/config"
 	userDB "github.com/andrew-craig/cairn-reader/services/users/internal/database"
 	"github.com/andrew-craig/cairn-reader/services/users/internal/handlers"
 	"github.com/andrew-craig/cairn-reader/services/users/internal/services"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// Token lifetime defaults, re-exported for cmd/selfhost, which can't import
+// services/users/internal.
+const (
+	DefaultJWTAccessExpiry  = config.DefaultAccessTokenExpiry
+	DefaultJWTRefreshExpiry = config.DefaultRefreshTokenExpiry
 )
 
 // envInt returns the int value of the given env var, or fallback if unset/invalid.
@@ -109,7 +117,7 @@ func MountUsers(ctx context.Context, cfg UsersConfig, r chi.Router, logger *slog
 		JWTManager:          jwtManager,
 		PasswordHasher:      passwordHasher,
 		PasswordMinLength:   8,
-		RequireComplexity:   false,
+		RequireComplexity:   config.DefaultRequirePasswordComplexity,
 	})
 
 	userService := services.NewUserService(services.UserServiceConfig{
@@ -117,7 +125,7 @@ func MountUsers(ctx context.Context, cfg UsersConfig, r chi.Router, logger *slog
 		RefreshTokenRepo:  refreshTokenRepo,
 		PasswordHasher:    passwordHasher,
 		PasswordMinLength: 8,
-		RequireComplexity: false,
+		RequireComplexity: config.DefaultRequirePasswordComplexity,
 	})
 
 	emailVerificationService := services.NewEmailVerificationService(userRepo)
@@ -137,8 +145,8 @@ func MountUsers(ctx context.Context, cfg UsersConfig, r chi.Router, logger *slog
 		UserService:              userService,
 		EmailVerificationService: emailVerificationService,
 		Validator:                jwtValidator,
-		AuthRateLimit:            10,
-		AuthRateLimitWindow:      1 * time.Minute,
+		AuthRateLimit:            config.DefaultRateLimitRequests,
+		AuthRateLimitWindow:      config.DefaultRateLimitWindow,
 		Logger:                   logger,
 	})
 

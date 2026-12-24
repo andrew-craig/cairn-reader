@@ -82,7 +82,9 @@ All settings go in `.env`. Only `DB_PASSWORD` is required. See `.env.example` fo
 | `INGEST_API_KEY` | *(generated each start)* | Email ingest API key for the Cloudflare Email Worker, upserted as `selfhost-default`; set a stable value |
 | `EMAIL_DOMAIN` | `read.cairnapp.com` | Domain for email ingestion |
 | `JWT_ACCESS_EXPIRY` | `15m` | Access token lifetime (not forwarded by compose, see above) |
-| `JWT_REFRESH_EXPIRY` | `168h` | Refresh token lifetime, 7 days (not forwarded by compose, see above) |
+| `JWT_REFRESH_EXPIRY` | `720h` | Refresh token lifetime, 30 days (not forwarded by compose, see above) |
+
+Two auth settings are fixed in this build: new passwords need at least 8 characters with an uppercase letter, a lowercase letter, a digit and a special character (existing passwords keep working), and `/api/v1/auth/*` allows 10 requests per minute per client IP.
 
 ### PostgreSQL tuning
 

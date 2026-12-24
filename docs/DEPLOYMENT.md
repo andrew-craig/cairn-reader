@@ -358,7 +358,7 @@ sudo ufw enable
 
 #### 5. Configure Domain and TLS
 
-The production compose file runs a **Caddy** reverse proxy that routes API paths to the services and serves the web app. Caddy serves plain HTTP on container port 8080, published only on the host loopback as `127.0.0.1:8099`. **TLS is terminated by a reverse proxy on the host (for example nginx with Let's Encrypt/certbot)**, which must proxy your domain to `http://127.0.0.1:8099` and set `X-Forwarded-Proto: https`. The repository does not ship the host nginx configuration.
+The production compose file runs a **Caddy** reverse proxy that routes API paths to the services and serves the web app. Caddy serves plain HTTP on container port 8080, published only on the host loopback as `127.0.0.1:8099`. **TLS is terminated by a reverse proxy on the host (for example nginx with Let's Encrypt/certbot)**, which must proxy your domain to `http://127.0.0.1:8099` and set `X-Forwarded-Proto: https` and `X-Forwarded-For` (the User Service rate limits logins by client IP). The repository does not ship the host nginx configuration.
 
 The routing configuration is in `infrastructure/docker/prod/Caddyfile`:
 
@@ -384,7 +384,6 @@ Use the production compose file at `infrastructure/docker/prod/docker-compose.ym
 
 - Every long-running service has `restart: unless-stopped`, and the API and worker services have `/health/ready` healthchecks.
 - Services run with `ENVIRONMENT=production` (User Service, Email Ingest) and authenticate to Vault with AppRole credentials.
-- `JWT_ACCESS_TOKEN_EXPIRY=15m` and `JWT_REFRESH_TOKEN_EXPIRY=168h` for the User Service.
 - Per-process `DB_MAX_OPEN_CONNS` values follow the connection budget documented above `cairn-db` in the compose file.
 - The compose file sets no CPU or memory limits; add `deploy.resources.limits` to the services if you need them.
 
