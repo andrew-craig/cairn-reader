@@ -64,6 +64,15 @@ brew install luajit luarocks luacheck
 luarocks --lua-dir="$(brew --prefix luajit)" --lua-version=5.1 install busted
 ```
 
+## Release
+
+1. In `CHANGELOG.md`, replace `(unreleased)` with the date, as in `## 0.1.0 (2027-01-31)`, and merge that to `main`.
+2. Tag that commit on `main` as `koreader-v0.1.0` and push the tag.
+
+`.github/workflows/koreader-release.yml` then runs the checks and creates a GitHub release with the ZIP. It fails if the
+changelog has no dated section for the version. The ZIP holds the tracked files of `cairn.koplugin`, so anything
+committed there ships. The tag is the only place with the version: KOReader doesn't use one from `_meta.lua`.
+
 ## Run it in KOReader
 
 KOReader's desktop build is the emulator. Plugin work doesn't need a source build; a release is enough.
