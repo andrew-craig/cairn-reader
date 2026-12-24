@@ -113,6 +113,7 @@ func NewRouter(db *database.DB, ingestRSSServiceURL string, emailIngestServiceUR
 			r.Get("/count", userContentHandler.CountUserContents)
 			r.Get("/search", userContentHandler.SearchUserContents)
 			r.Get("/{content_id}", userContentHandler.GetUserContent)
+			r.Get("/{content_id}/epub", userContentHandler.GetUserContentEPUB)
 			r.Patch("/{content_id}", userContentHandler.UpdateUserContent)
 			r.Delete("/{content_id}", userContentHandler.DeleteUserContent)
 			r.Put("/{content_id}/feedback", feedbackHandler.PutFeedback)

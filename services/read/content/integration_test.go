@@ -4,7 +4,14 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/hex"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +21,8 @@ import (
 	"github.com/andrew-craig/cairn-reader/pkg/auth"
 	"github.com/andrew-craig/cairn-reader/services/read/content/internal/api"
 	"github.com/andrew-craig/cairn-reader/services/read/content/internal/database"
+	"github.com/andrew-craig/cairn-reader/services/read/content/internal/models"
+	"github.com/andrew-craig/cairn-reader/services/read/content/internal/repository"
 	"github.com/andrew-craig/cairn-reader/services/read/content/internal/testutil"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -28,6 +37,7 @@ import (
 type jwtTestEnv struct {
 	server     *httptest.Server
 	privateKey *rsa.PrivateKey
+	db         *sql.DB
 }
 
 // setupJWTTestEnv creates a test HTTP server with a generated RSA key pair —
@@ -50,7 +60,7 @@ func setupJWTTestEnv(t *testing.T) *jwtTestEnv {
 	server := httptest.NewServer(router)
 	t.Cleanup(server.Close)
 
-	return &jwtTestEnv{server: server, privateKey: privateKey}
+	return &jwtTestEnv{server: server, privateKey: privateKey, db: testDB.DB}
 }
 
 // makeToken signs a JWT for userID with the given expiry (negative = already expired).
@@ -130,6 +140,86 @@ func TestJWTAuthIntegration(t *testing.T) {
 		resp := env.get(t, path, "Bearer "+token)
 		defer resp.Body.Close()
 		assert.Equal(t, http.StatusForbidden, resp.StatusCode)
+	})
+}
+
+// TestEPUBExportIntegration fetches an article's EPUB through the real router
+// and database, slowly enough that the body outlasts the server's WriteTimeout.
+func TestEPUBExportIntegration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test")
+	}
+
+	env := setupJWTTestEnv(t)
+	ctx := context.Background()
+	userID, otherUserID := uuid.New(), uuid.New()
+
+	noise := make([]byte, 2<<20) // hex of random bytes, so the EPUB is about this size
+	_, err := rand.Read(noise)
+	require.NoError(t, err)
+	article := &models.Content{
+		ContentHash: "epub-test",
+		OriginalURL: "https://example.com/post",
+		Title:       "Slow article",
+		SourceType:  "manual",
+		// A loopback image: the production fetch guard has to refuse it.
+		CleanedHTML: `<p><img src="` + env.server.URL + `/health/live" alt="internal"></p><p>` + hex.EncodeToString(noise) + `</p>`,
+	}
+	require.NoError(t, repository.NewContentRepository(env.db).Create(ctx, article))
+	require.NoError(t, repository.NewUserContentRepository(env.db).Create(ctx, &models.UserContent{
+		UserID: userID, ContentID: article.ID, Status: models.StatusUnread,
+	}))
+	path := func(user uuid.UUID) string {
+		return fmt.Sprintf("/api/v1/content/user/%s/%s/epub", user, article.ID)
+	}
+
+	t.Run("SlowDownload_Completes", func(t *testing.T) {
+		server := httptest.NewUnstartedServer(env.server.Config.Handler)
+		server.Config.WriteTimeout = time.Second
+		// Small buffers, so the server is still writing while the client waits.
+		server.Config.ConnContext = func(ctx context.Context, c net.Conn) context.Context {
+			_ = c.(*net.TCPConn).SetWriteBuffer(4096)
+			return ctx
+		}
+		server.Start()
+		defer server.Close()
+		slow := &jwtTestEnv{server: server, privateKey: env.privateKey}
+
+		resp := slow.get(t, path(userID), "Bearer "+env.makeToken(t, userID, time.Hour))
+		defer resp.Body.Close()
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		assert.Equal(t, "application/epub+zip", resp.Header.Get("Content-Type"))
+
+		time.Sleep(1500 * time.Millisecond)
+		body, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+		assert.EqualValues(t, resp.ContentLength, len(body))
+
+		zr, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
+		require.NoError(t, err)
+		f, err := zr.Open("OEBPS/article.xhtml")
+		require.NoError(t, err)
+		xhtml, err := io.ReadAll(f)
+		require.NoError(t, err)
+		assert.Contains(t, string(xhtml), "<p>[internal]</p>")
+	})
+
+	t.Run("NotInUsersLists_ReturnsNotFound", func(t *testing.T) {
+		resp := env.get(t, path(otherUserID), "Bearer "+env.makeToken(t, otherUserID, time.Hour))
+		defer resp.Body.Close()
+		assert.Equal(t, http.StatusNotFound, resp.StatusCode)
+	})
+
+	t.Run("OtherUsersPath_ReturnsForbidden", func(t *testing.T) {
+		resp := env.get(t, path(userID), "Bearer "+env.makeToken(t, otherUserID, time.Hour))
+		defer resp.Body.Close()
+		assert.Equal(t, http.StatusForbidden, resp.StatusCode)
+	})
+
+	t.Run("MissingAuthHeader_ReturnsUnauthorized", func(t *testing.T) {
+		resp := env.get(t, path(userID), "")
+		defer resp.Body.Close()
+		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 	})
 }
 
