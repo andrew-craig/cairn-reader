@@ -402,7 +402,7 @@ See [../../docs/TESTING.md](../../docs/TESTING.md) for details on running integr
 
 ## License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+Licensed under the [GNU Affero General Public License v3.0](../../LICENSE).
 
 ## Technology Stack
 

@@ -422,7 +422,7 @@ claims, err := validator.ValidateToken(testToken)
 
 ## License
 
-Internal Cairn package - not for external distribution.
+Licensed under the [GNU Affero General Public License v3.0](../../LICENSE).
 
 ## Support
 

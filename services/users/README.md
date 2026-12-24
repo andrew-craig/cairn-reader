@@ -233,4 +233,4 @@ See [requirements](/docs/detailed_requirements/users_service_requirements.md) fo
 
 ## License
 
-[Your License Here]
+Licensed under the [GNU Affero General Public License v3.0](../../LICENSE).
