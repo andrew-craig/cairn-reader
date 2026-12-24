@@ -8,7 +8,7 @@ Failed calls return nil and an error { kind, code }:
   page, a proxy whose server is down) and say nothing about the account or the article
 - "server": Cairn replied, but can't handle the request now
 - "rejected": Cairn replied that the request is wrong, so repeating it is pointless
-- "file": the download can't be written
+- "file": the download or the plugin's own data can't be saved
 - "cancelled": the user stopped the sync
 
 KOReader doesn't check HTTPS certificates (LuaSec's default), and neither does this. Never log tokens or passwords.
@@ -16,6 +16,7 @@ KOReader doesn't check HTTPS certificates (LuaSec's default), and neither does t
 
 local JSON = require("json")
 local http = require("socket.http")
+local lfs = require("libs/libkoreader-lfs")
 local ltn12 = require("ltn12")
 local socketutil = require("socketutil")
 
@@ -52,9 +53,9 @@ local function errorFor(reply)
 end
 
 --- Sends one request.
--- @param file where to save the reply, instead of reading it as JSON
+-- @param save_to file to save the reply to, instead of reading it as JSON
 -- @return { code, headers, json }, or nil and an error when there was no reply
-function Api:send(method, path, body, token, file)
+function Api:send(method, path, body, token, save_to)
     local request = {
         method = method,
         url = self.store:server() .. path,
@@ -71,13 +72,16 @@ function Api:send(method, path, body, token, file)
     end
 
     local chunks = {}
-    local write_failed = false
-    if file then
+    local file
+    local received = 0
+    if save_to then
+        file = io.open(save_to, "wb")
+        if not file then return nil, { kind = "file" } end
         socketutil:set_timeout(EPUB_BLOCK_TIMEOUT, EPUB_TOTAL_TIMEOUT)
         local file_sink = socketutil.file_sink(file)
-        request.sink = function(...)
-            local ok, err = file_sink(...)
-            write_failed = not ok and err ~= socketutil.SINK_TIMEOUT_CODE
+        request.sink = function(chunk, source_err)
+            local ok, err = file_sink(chunk, source_err)
+            if chunk and err ~= socketutil.SINK_TIMEOUT_CODE then received = received + #chunk end
             return ok, err
         end
     else
@@ -87,7 +91,12 @@ function Api:send(method, path, body, token, file)
     local _, code, headers = http.request(request)
     socketutil:reset_timeout()
 
-    if not headers then return nil, { kind = write_failed and "file" or "network" } end
+    if file then
+        if io.type(file) == "file" then file:close() end
+        -- Neither the sink nor LuaJIT reports every failed write (see Store:flush).
+        if lfs.attributes(save_to, "size") ~= received then return nil, { kind = "file" } end
+    end
+    if not headers then return nil, { kind = "network" } end
     return { code = code, headers = headers, json = decode(table.concat(chunks)) }
 end
 
@@ -100,8 +109,10 @@ function Api:refresh()
         if reply and reply.json then break end
     end
     local data = reply and reply.json and reply.json.data
-    if data and reply.code == 200 and type(data.access_token) == "string" and type(data.refresh_token) == "string" then
-        self.store:setTokens(data.access_token, data.refresh_token)
+    if reply and reply.code == 200 and type(data) == "table"
+        and type(data.access_token) == "string" and type(data.refresh_token) == "string" then
+        -- If saving fails, the store still has the new tokens in memory and saves them later.
+        if not self.store:setTokens(data.access_token, data.refresh_token) then return nil, { kind = "file" } end
         return true
     end
     if reply and reply.json and reply.code == 401 then
@@ -113,18 +124,10 @@ function Api:refresh()
 end
 
 --- Sends a request as the signed-in user, refreshing the access token when the server says it has expired.
--- @param open_file returns a new file handle to save the reply to
-function Api:sendSignedIn(method, path, body, open_file)
+function Api:sendSignedIn(method, path, body, save_to)
     if not self.store:session() then return nil, { kind = "session" } end
     local function attempt()
-        local file
-        if open_file then
-            file = open_file()
-            if not file then return nil, { kind = "file" } end
-        end
-        local reply, err = self:send(method, path, body, self.store:session().access_token, file)
-        if file and io.type(file) == "file" then file:close() end
-        return reply, err
+        return self:send(method, path, body, self.store:session().access_token, save_to)
     end
 
     local reply, err = attempt()
@@ -144,7 +147,7 @@ function Api:signIn(email, password)
     local reply = self:send("POST", "/api/v1/auth/login", { email = email, password = password })
     local data = reply and reply.code == 200 and reply.json and reply.json.data
     if not data then return nil, errorFor(reply) end
-    if type(data.user) ~= "table" or not isId(data.user.id)
+    if type(data) ~= "table" or type(data.user) ~= "table" or not isId(data.user.id)
         or type(data.access_token) ~= "string" or type(data.refresh_token) ~= "string" then
         return nil, { kind = "server", code = reply.code }
     end
@@ -164,13 +167,14 @@ function Api:signOut()
 end
 
 --- Lists all of Reads, newest first. Archived articles are never in it.
--- @param on_page called before each page; returning false cancels
+-- @param on_page called before each page; returns an error to stop with, or nil
 -- @return an array of { id, title, content_hash, status, is_favorite }, only if every page arrived
 function Api:listReads(on_page)
     local items = {}
     local cursor
     repeat
-        if not on_page() then return nil, { kind = "cancelled" } end
+        local stopped = on_page()
+        if stopped then return nil, stopped end
         local path = self:userPath("?list=reads&limit=" .. PAGE_SIZE)
         if cursor then
             path = path .. "&cursor=" .. cursor:gsub("[^%w%-_]", function(char)
@@ -183,10 +187,12 @@ function Api:listReads(on_page)
 
         local malformed = { kind = "server", code = reply.code }
         local data, pagination = reply.json.data, reply.json.pagination
-        if type(data) ~= "table" or type(pagination) ~= "table" then return nil, malformed end
+        if type(data) ~= "table" or type(pagination) ~= "table" or type(pagination.has_more) ~= "boolean" then
+            return nil, malformed
+        end
         for _, item in ipairs(data) do
-            local content = item.content
-            if not isId(item.content_id) or type(content) ~= "table" then return nil, malformed end
+            local content = type(item) == "table" and item.content
+            if type(content) ~= "table" or not isId(item.content_id) then return nil, malformed end
             table.insert(items, {
                 id = item.content_id,
                 title = type(content.title) == "string" and content.title or "",
@@ -216,9 +222,7 @@ end
 
 --- Downloads an article to a file. The file is only usable if this returns true.
 function Api:download(id, path)
-    local reply, err = self:sendSignedIn("GET", self:userPath("/" .. id .. "/epub"), nil, function()
-        return io.open(path, "wb")
-    end)
+    local reply, err = self:sendSignedIn("GET", self:userPath("/" .. id .. "/epub"), nil, path)
     if not reply then return nil, err end
 
     local file = io.open(path, "rb")

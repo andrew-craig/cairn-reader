@@ -6,14 +6,17 @@ local lfs = require("lfs")
 
 local helper = {}
 
-local function copy(value)
-    if type(value) ~= "table" then return value end
-    local result = {}
-    for key, item in pairs(value) do result[key] = copy(item) end
-    return result
-end
-
 local current_server
+
+package.loaded["luasettings"] = {
+    open = function(_, path)
+        local ok, data = pcall(dofile, path)
+        return { data = ok and data or {} }
+    end,
+}
+package.loaded["libs/libkoreader-lfs"] = lfs
+package.loaded["dump"] = function(data) return require("pl.pretty").write(data) end
+package.loaded["ffi/util"] = { fsyncOpenedFile = function() end, fsyncDirectory = function() end }
 
 local function fileSink(handle)
     return function(chunk)
@@ -26,7 +29,8 @@ end
 package.loaded["json"] = {
     encode = dkjson.encode,
     decode = function(text)
-        local value, _, err = dkjson.decode(text)
+        -- KOReader's JSON module decodes null to a function.
+        local value, _, err = dkjson.decode(text, 1, function() end)
         if err then error(err) end
         return value
     end,
@@ -208,14 +212,23 @@ end
 
 -- The device ---------------------------------------------------------------------------------------------------------
 
---- What LuaSettings keeps on disk. Only what was flushed survives `restart`.
+--- The settings file. While `broken`, saving fails.
 function helper.newSettings()
-    local settings = { data = {}, disk = {} }
-    function settings:flush() self.disk = copy(self.data) end
-    function settings:restart()
-        local restarted = helper.newSettings()
-        restarted.data, restarted.disk = copy(self.disk), copy(self.disk)
-        return restarted
+    local settings = { path = os.tmpname() }
+    function settings.read() return dofile(settings.path) end
+    function settings.setBroken(broken)
+        if broken then
+            -- A folder in the way of the new file, as filling the disk isn't practical.
+            assert(lfs.mkdir(settings.path .. ".new"))
+            assert(io.open(settings.path .. ".new/x", "w")):close()
+        else
+            os.remove(settings.path .. ".new/x")
+            os.remove(settings.path .. ".new")
+        end
+    end
+    function settings.cleanUp()
+        settings.setBroken(false)
+        os.remove(settings.path)
     end
     return settings
 end

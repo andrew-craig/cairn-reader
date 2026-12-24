@@ -8,8 +8,14 @@ changes are never sent, and their files never removed, on behalf of another.
     accounts[user_id].articles[content_id] = { path, title, content_hash, is_favorite, requested_status }
     accounts[user_id].queue[content_id] = { status, is_favorite }
 
-Every change is flushed to disk straight away: e-readers lose power without warning.
+Every change is saved straight away: e-readers lose power without warning. When that fails, `unsaved` is true and the
+change is kept in memory; the next save includes it.
 ]]
+
+local LuaSettings = require("luasettings")
+local dump = require("dump")
+local ffiUtil = require("ffi/util")
+local lfs = require("libs/libkoreader-lfs")
 
 local DEFAULT_SERVER = "https://cairnreader.app"
 local DEFAULT_LIMIT = 30
@@ -17,18 +23,36 @@ local DEFAULT_LIMIT = 30
 local Store = {}
 Store.__index = Store
 
---- @param settings a LuaSettings object
-function Store:new(settings)
-    return setmetatable({ settings = settings, data = settings.data }, self)
+function Store:new(path)
+    return setmetatable({ path = path, data = LuaSettings:open(path).data, unsaved = false }, self)
 end
 
+--- Saves to a new file first, so a full disk or a power cut leaves the previous one intact. LuaSettings:flush doesn't
+-- do that, and doesn't report errors. The size is what shows a failed write: once LuaJIT has compiled file:write and
+-- file:flush, they repeat a failed call and return the second result.
+-- @return whether everything is saved
 function Store:flush()
-    self.settings:flush()
+    local new_path = self.path .. ".new"
+    local text = "return " .. dump(self.data, nil, true) .. "\n"
+    local file = io.open(new_path, "wb")
+    if file then
+        file:write(text)
+        ffiUtil.fsyncOpenedFile(file)
+        file:close()
+    end
+    local ok = file and lfs.attributes(new_path, "size") == #text and os.rename(new_path, self.path)
+    if ok then
+        ffiUtil.fsyncDirectory(self.path)
+    else
+        os.remove(new_path)
+    end
+    self.unsaved = not ok
+    return not self.unsaved
 end
 
 function Store:set(key, value)
     self.data[key] = value
-    self:flush()
+    return self:flush()
 end
 
 function Store:server()
@@ -47,7 +71,7 @@ end
 function Store:setTokens(access_token, refresh_token)
     self.data.session.access_token = access_token
     self.data.session.refresh_token = refresh_token
-    self:flush()
+    return self:flush()
 end
 
 function Store:account(user_id)

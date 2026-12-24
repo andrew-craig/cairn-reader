@@ -3,9 +3,9 @@ One sync: send the queued changes, list all of Reads, remove what is no longer t
 
 Everything KOReader-specific is behind `device` (see cairn_device.lua), so this runs in plain LuaJIT tests.
 
-What is on the device follows from the complete list alone: an article stays while it is unread or reading in Reads.
-Changes are sent before listing, so an article finished or archived here is removed because Cairn's own list confirms
-it. Without a complete list nothing is removed.
+What is on the device follows from the complete list alone: an article is removed once it is completed, archived or gone
+from Reads. Changes are sent before listing, so an article finished or archived here is removed because Cairn's own list
+confirms it. Without a complete list nothing is removed.
 ]]
 
 local Sync = {}
@@ -42,6 +42,18 @@ local function isReadable(item)
     return item ~= nil and (item.status == "unread" or item.status == "reading")
 end
 
+--- A status this version doesn't know doesn't count: removing an article deletes the user's highlights too.
+local function isDone(item)
+    return item == nil or item.status == "completed" or item.status == "archived"
+end
+
+--- Called before each request. Going on when nothing can be saved would lose track of what is done.
+-- @return the error that stops the sync, or nil
+local function nextStep(store, device, ...)
+    if store.unsaved then return { kind = "file" } end
+    if not device.progress(...) then return { kind = "cancelled" } end
+end
+
 local function addFailure(result, title, err)
     table.insert(result.failures, { title = title, err = err })
 end
@@ -59,7 +71,8 @@ local function sendQueue(store, account, api, device, result)
     local ids = {}
     for id in pairs(account.queue) do table.insert(ids, id) end
     for index, id in ipairs(ids) do
-        if not device.progress("send", index, #ids) then return { kind = "cancelled" } end
+        local stopped = nextStep(store, device, "send", index, #ids)
+        if stopped then return stopped end
         local entry = account.queue[id]
         if entry then
             local changes = { status = entry.status, is_favorite = entry.is_favorite }
@@ -67,7 +80,7 @@ local function sendQueue(store, account, api, device, result)
             if ok then
                 store:dequeue(account, id, changes)
                 result.sent = result.sent + 1
-            elseif err.kind == "session" or err.kind == "network" then
+            elseif err.kind == "session" or err.kind == "network" or err.kind == "file" then
                 return err
             else
                 if err.kind == "rejected" then store:dequeue(account, id, changes) end
@@ -86,7 +99,7 @@ local function applyListing(store, account, items, device, result)
 
     for id, article in pairs(account.articles) do
         local item, queued = listed[id], account.queue[id]
-        if isReadable(item) then
+        if not isDone(item) then
             if not queued or queued.is_favorite == nil then article.is_favorite = item.is_favorite end
         elseif not device.isOpen(article.path) then
             if not device.exists(article.path) then
@@ -117,7 +130,10 @@ local function fetch(store, account, item, folder, api, device)
         article = { path = freePath(folder, item, device), title = item.title, is_favorite = item.is_favorite }
         -- Known before the file is there: a crash in between must not leave a file nobody removes.
         account.articles[item.id] = article
-        store:flush()
+        if not store:flush() then
+            os.remove(temp)
+            return nil, { kind = "file" }
+        end
     end
     if not os.rename(temp, article.path) then
         os.remove(temp)
@@ -149,7 +165,8 @@ local function downloadNew(store, account, items, api, device, result)
     for index, item in ipairs(wanted) do
         if result.downloaded == limit then return end
         local total = math.min(#wanted, limit + index - 1 - result.downloaded)
-        if not device.progress("download", index, total, item.title) then return { kind = "cancelled" } end
+        local stopped = nextStep(store, device, "download", index, total, item.title)
+        if stopped then return stopped end
         local ok, err = fetch(store, account, item, folder, api, device)
         if ok then
             result.downloaded = result.downloaded + 1
@@ -169,17 +186,19 @@ function Sync.run(store, api, device)
     local result = { sent = 0, removed = 0, downloaded = 0, remaining = 0, failures = {} }
     local account = store:account(store:session().user_id)
 
+    if store.unsaved then store:flush() end
     noteFinished(store, account, device)
     result.stopped = sendQueue(store, account, api, device, result)
     if result.stopped then return result end
 
-    local items, err = api:listReads(function() return device.progress("list") end)
+    local items, err = api:listReads(function() return nextStep(store, device, "list") end)
     if not items then
         result.stopped = err
         return result
     end
     applyListing(store, account, items, device, result)
     result.stopped = downloadNew(store, account, items, api, device, result)
+    if store.unsaved and not result.stopped then result.stopped = { kind = "file" } end
     return result
 end
 

@@ -1,3 +1,4 @@
+local lfs = require("lfs")
 local helper = dofile("spec/helper.lua")
 local Api = require("cairn_api")
 local Store = require("cairn_store")
@@ -11,8 +12,7 @@ describe("sync", function()
     local function sync() return Sync.run(store, api, device) end
 
     local function restart()
-        settings = settings:restart()
-        store = Store:new(settings)
+        store = Store:new(settings.path)
         api = Api:new(store)
     end
 
@@ -29,13 +29,16 @@ describe("sync", function()
     before_each(function()
         server = helper.newServer()
         settings = helper.newSettings()
-        store = Store:new(settings)
+        store = Store:new(settings.path)
         api = Api:new(store)
         device = helper.newDevice()
         assert(api:signIn("alice@example.com", "right"))
     end)
 
-    after_each(function() device.cleanUp() end)
+    after_each(function()
+        device.cleanUp()
+        settings.cleanUp()
+    end)
 
     describe("downloading", function()
         it("downloads unread and reading articles only", function()
@@ -201,6 +204,15 @@ describe("sync", function()
             assert.are.same({ fileName(4), "My own book.epub" }, device.files())
         end)
 
+        it("keeps an article with a status it doesn't know", function()
+            server:add(1)
+            sync()
+            server.articles[1].status = "snoozed"
+            local result = sync()
+            assert.are.equal(0, result.removed)
+            assert.are.same({ fileName(1) }, device.files())
+        end)
+
         it("removes nothing when the list is incomplete", function()
             for number = 1, 150 do server:add(number) end
             store:set("limit", 500)
@@ -212,6 +224,9 @@ describe("sync", function()
                 { 500, { error = "internal" } },
                 { 200, "<html>Log in to the Wi-Fi</html>" },
                 { 200, { data = {} } },
+                { 200, '{ "data": null, "pagination": null }' },
+                { 200, '{ "data": [null], "pagination": { "has_more": false } }' },
+                { 200, '{ "data": [], "pagination": { "has_more": null } }' },
                 { 200, { data = {}, pagination = { has_more = true, cursor = "" } } },
                 { 200, { data = { { content_id = 5 } }, pagination = { has_more = false } } },
             }
@@ -463,7 +478,7 @@ describe("sync", function()
             local saved
             server.fault = function(_, path)
                 if path:find("list=reads", 1, true) and server.serial == 2 then
-                    saved = settings.disk.session.refresh_token
+                    saved = settings.read().session.refresh_token
                 end
             end
             sync()
@@ -486,6 +501,7 @@ describe("sync", function()
                 { 429, { error = "rate_limited" } },
                 { 401, "<html>Proxy login</html>" },
                 { 200, "<html>Wi-Fi login</html>" },
+                { 200, '{ "data": null }' },
             }
             for _, fault in ipairs(faults) do
                 server:expireAccessToken()
@@ -505,7 +521,7 @@ describe("sync", function()
             server:revokeSession()
             assert.are.equal("session", sync().stopped.kind)
             assert.are.equal(1, server:count("POST", "refresh"))
-            assert.is_nil(settings.disk.session)
+            assert.is_nil(settings.read().session)
             assert.are.equal(5, #device.files())
 
             assert(api:signIn("alice@example.com", "right"))
@@ -529,7 +545,7 @@ describe("sync", function()
         end)
 
         it("never store the password", function()
-            assert.is_nil(require("dkjson").encode(settings.disk):find("right", 1, true))
+            assert.is_nil(require("dkjson").encode(settings.read()):find("right", 1, true))
         end)
 
         it("fail to start with a wrong password", function()
@@ -540,10 +556,96 @@ describe("sync", function()
             assert.is_nil(store:session())
         end)
 
+        it("fail to start on a reply without data", function()
+            store:set("session", nil)
+            server.fault = function() return { 200, '{ "data": null }' } end
+            local ok, err = api:signIn("alice@example.com", "right")
+            assert.is_nil(ok)
+            assert.are.equal("server", err.kind)
+        end)
+
         it("end on this device even if signing out can't reach Cairn", function()
             server.fault = function() return "offline" end
             api:signOut()
-            assert.is_nil(settings.disk.session)
+            assert.is_nil(settings.read().session)
+        end)
+    end)
+
+    describe("when the device is full", function()
+        before_each(function()
+            for number = 1, 3 do server:add(number) end
+            store:set("limit", 2)
+            sync()
+        end)
+
+        it("the saved data stays intact and changes are kept for the next save", function()
+            local before = settings.read()
+            settings.setBroken(true)
+            store:toggleFavourite(account(), id(1))
+            store:noteFinished(account(), id(2), true)
+            assert.is_true(store.unsaved)
+            assert.are.same(before, settings.read())
+
+            settings.setBroken(false)
+            assert.is_true(store:flush())
+            restart()
+            assert.are.same({ [id(1)] = { is_favorite = true }, [id(2)] = { status = "completed" } }, account().queue)
+        end)
+
+        it("the sync stops with a file error before it sends anything, and recovers", function()
+            settings.setBroken(true)
+            store:toggleFavourite(account(), id(1))
+            local requests = #server.requests
+            assert.are.equal("file", sync().stopped.kind)
+            assert.are.equal(requests, #server.requests)
+            settings.setBroken(false)
+            local result = sync()
+            assert.is_nil(result.stopped)
+            assert.are.equal(1, result.sent)
+            assert.are.equal(1, result.downloaded)
+        end)
+
+        it("a refreshed session stays usable", function()
+            server:expireAccessToken()
+            settings.setBroken(true)
+            assert.are.equal("file", sync().stopped.kind)
+            settings.setBroken(false)
+            assert.is_nil(sync().stopped)
+            assert.are.equal(1, server:count("POST", "refresh"))
+            assert.are.equal("refresh-2", settings.read().session.refresh_token)
+        end)
+
+        it("a change that is sent while saving starts to fail isn't followed by more", function()
+            store:toggleFavourite(account(), id(1))
+            store:toggleFavourite(account(), id(2))
+            server.fault = function(method)
+                if method == "PATCH" and server:count("PATCH", ".") == 1 then settings.setBroken(true) end
+            end
+            assert.are.equal("file", sync().stopped.kind)
+            assert.are.equal(1, server:count("PATCH", "."))
+        end)
+
+        it("no download is left without a record of it", function()
+            server.fault = function(_, path)
+                if path:find("/epub", 1, true) then settings.setBroken(true) end
+            end
+            assert.are.equal("file", sync().stopped.kind)
+            assert.are.equal(2, #device.files())
+        end)
+
+        it("a small article that doesn't fit is a file error", function()
+            if not lfs.attributes("/dev/full") then pending("needs /dev/full") end
+            local ok, err = api:download(id(1), "/dev/full")
+            assert.is_nil(ok)
+            assert.are.equal("file", err.kind)
+        end)
+
+        it("a save that fails halfway is noticed", function()
+            if not lfs.attributes("/dev/full") then pending("needs /dev/full") end
+            local before = settings.read()
+            assert(lfs.link("/dev/full", settings.path .. ".new", true))
+            assert.is_false(store:set("limit", 5))
+            assert.are.same(before, settings.read())
         end)
     end)
 

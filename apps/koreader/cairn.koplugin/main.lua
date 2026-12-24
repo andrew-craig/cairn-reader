@@ -4,7 +4,6 @@ local Dispatcher = require("dispatcher")
 local Event = require("ui/event")
 local InfoMessage = require("ui/widget/infomessage")
 local InputDialog = require("ui/widget/inputdialog")
-local LuaSettings = require("luasettings")
 local MultiInputDialog = require("ui/widget/multiinputdialog")
 local NetworkMgr = require("ui/network/manager")
 local Notification = require("ui/widget/notification")
@@ -28,7 +27,7 @@ local MAX_LISTED_FAILURES = 5
 
 local settings_file = DataStorage:getSettingsDir() .. "/cairn.lua"
 -- KOReader creates the plugin once for the file browser and once per open book. They share one store and API.
-local store = Store:new(LuaSettings:open(settings_file))
+local store = Store:new(settings_file)
 local api = Api:new(store)
 local syncing = false
 
@@ -52,9 +51,13 @@ local function describeError(err)
     elseif err.kind == "network" then
         return _("Could not reach Cairn.")
     elseif err.kind == "file" then
-        return _("Could not write to the download folder.")
+        return _("Could not write to the device. Check that it has free space.")
     end
     return T(_("Cairn replied with an error (%1)."), err.code)
+end
+
+local function warnIfUnsaved()
+    if store.unsaved then showMessage(describeError({ kind = "file" })) end
 end
 
 local function describeResult(result)
@@ -262,6 +265,7 @@ function Cairn:signIn(email, password, dialog, menu)
         UIManager:close(dialog)
         if menu then menu:updateItems() end
         showMessage(_("Signed in. Use Sync now to download your articles."))
+        warnIfUnsaved()
     elseif err.code == 401 or err.code == 400 then
         showMessage(_("The email or password is wrong."))
     elseif err.code == 429 then
@@ -279,6 +283,7 @@ function Cairn:signOut(menu)
     UIManager:close(info)
     menu:updateItems()
     showMessage(_("Signed out. Your downloaded articles are still here."))
+    warnIfUnsaved()
 end
 
 function Cairn:onCairnSync()
@@ -321,6 +326,7 @@ function Cairn:onCairnToggleFavourite()
         showNotification(store:toggleFavourite(account, id)
             and _("Added to favourites")
             or _("Removed from favourites"))
+        warnIfUnsaved()
     end
     return true
 end
@@ -331,6 +337,7 @@ function Cairn:onCairnToggleArchive()
         showNotification(store:toggleArchive(account, id)
             and _("Will be archived at the next sync")
             or _("Won't be archived"))
+        warnIfUnsaved()
     end
     return true
 end
@@ -342,6 +349,11 @@ function Cairn:onCloseDocument()
         self.ui:handleEvent(Event:new("SaveSettings"))
         store:noteFinished(account, id, Device.new(self.ui, store).isFinished(article.path))
     end
+end
+
+--- KOReader calls this regularly and before it exits: another chance to save what a full disk refused.
+function Cairn:onFlushSettings()
+    if store.unsaved then store:flush() end
 end
 
 return Cairn
