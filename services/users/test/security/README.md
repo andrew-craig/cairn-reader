@@ -36,6 +36,8 @@ export USER_SERVICE_URL="http://localhost:8080"
 
 All `/api/v1/*` routes reject plain-HTTP requests with `403` unless they arrive over TLS or carry `X-Forwarded-Proto: https`. The scripts send that header on every request, so `USER_SERVICE_URL` can point straight at a plain-HTTP service.
 
+The SQL injection and authentication bypass suites send about 50 auth requests between them, more than the service's default limit of 10 per minute. Run the service under test, and the scripts, with `RATE_LIMIT_REQUESTS=100`.
+
 ### Individual Test Scripts
 
 1. **Authentication Bypass Testing**
@@ -48,7 +50,7 @@ All `/api/v1/*` routes reject plain-HTTP requests with `403` unless they arrive 
    ```bash
    ./rate_limit_test.sh
    ```
-   Tests: Enforcement, 429 response format and headers, window refill. Set `RATE_LIMIT_REQUESTS` to the limit the service under test runs with (default 100, the service default). The window-refill check waits 65 seconds, so it assumes the default 1-minute `RATE_LIMIT_WINDOW`
+   Tests: Enforcement, 429 response format and headers, window refill. Set `RATE_LIMIT_REQUESTS` to the limit the service under test runs with (default 10, the service default). The window-refill check waits 65 seconds, so it assumes the default 1-minute `RATE_LIMIT_WINDOW`
 
 3. **SQL Injection**
    ```bash
@@ -63,7 +65,7 @@ All `/api/v1/*` routes reject plain-HTTP requests with `403` unless they arrive 
 USER_SERVICE_URL="http://localhost:8080"
 
 # Optional
-RATE_LIMIT_REQUESTS=100 # Limit the service under test runs with (default: 100, the service default)
+RATE_LIMIT_REQUESTS=10 # Limit the service under test runs with (default: 10, the service default)
 VERBOSE=1              # Enable verbose output
 CONTINUE_ON_FAIL=0     # Stop on first failed suite (run_all_tests.sh default: 1, continue)
 ```

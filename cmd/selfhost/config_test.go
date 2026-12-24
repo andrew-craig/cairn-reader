@@ -46,8 +46,8 @@ func TestLoadConfig_Defaults(t *testing.T) {
 	if cfg.JWTAccessExpiry != 15*time.Minute {
 		t.Errorf("JWTAccessExpiry = %v, want 15m", cfg.JWTAccessExpiry)
 	}
-	if cfg.JWTRefreshExpiry != 7*24*time.Hour {
-		t.Errorf("JWTRefreshExpiry = %v, want 168h", cfg.JWTRefreshExpiry)
+	if cfg.JWTRefreshExpiry != 30*24*time.Hour {
+		t.Errorf("JWTRefreshExpiry = %v, want 720h", cfg.JWTRefreshExpiry)
 	}
 	if cfg.BcryptCost != 12 {
 		t.Errorf("BcryptCost = %d, want 12", cfg.BcryptCost)

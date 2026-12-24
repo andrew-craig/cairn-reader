@@ -41,7 +41,7 @@ Authorization
 ## Token Specifications
 Access Token (JWT)
 * Type: JSON Web Token (JWT)
-* Lifetime: 60 minutes (configurable)
+* Lifetime: 15 minutes (configurable)
 * Storage: Client memory
 * Claims: user_id, issued_at, expires_at
 * Validation: Stateless - validated by consuming services without database lookup
@@ -49,7 +49,7 @@ Access Token (JWT)
 
 Refresh Token
 * Type: Opaque UUID or cryptographically random string
-* Lifetime: 30 days
+* Lifetime: 30 days (configurable)
 * Storage: Database (hashed). Returned in the JSON response body (bearer tokens only, no cookies); the client persists it (AsyncStorage on mobile, `localStorage` on web, per [web-app-adr](../decisions/web-app-adr.md))
 * Rotation: Issue new refresh token on each use, invalidate old token
 * Metadata: user_id, device_info, ip_address, created_at, last_used_at, expires_at
@@ -78,7 +78,7 @@ Refresh Tokens Table
 Password Security
 * Passwords hashed using bcrypt (cost factor 12+)
 * Minimum password length: 8 characters
-* Password complexity requirements (configurable)
+* Password complexity required by default (uppercase, lowercase, digit, special character)
 
 Token Security
 * JWT signed with RS256 private key (minimum 2048-bit RSA key)
@@ -90,7 +90,7 @@ Token Security
 Transport Security
 * All endpoints require HTTPS in production
 * Refresh tokens transmitted via httpOnly, secure cookies where possible
-* Rate limiting on authentication endpoints to prevent brute force
+* Rate limiting on authentication endpoints to prevent brute force (default 10 requests per minute per client IP)
 
 ## Mobile User Support
 Device-Based Authentication
@@ -155,7 +155,7 @@ Shared Authentication Package
 
 Configuration
 * JWT private/public key pair for RS256 signing (stored in HashiCorp Vault)
-* Access token lifetime (environment variable, default 60 minutes)
+* Access token lifetime (environment variable, default 15 minutes)
 * Refresh token lifetime (environment variable, default 30 days)
 * Database connection parameters (stored in HashiCorp Vault)
 * Password requirements (complexity, length)

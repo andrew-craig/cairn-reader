@@ -11,6 +11,7 @@ import (
 	"github.com/andrew-craig/cairn-reader/pkg/logging"
 	sharedmw "github.com/andrew-craig/cairn-reader/pkg/middleware"
 	localAuth "github.com/andrew-craig/cairn-reader/services/users/internal/auth"
+	svcconfig "github.com/andrew-craig/cairn-reader/services/users/internal/config"
 	"github.com/andrew-craig/cairn-reader/services/users/internal/database"
 	"github.com/andrew-craig/cairn-reader/services/users/internal/services"
 	"github.com/go-chi/chi/v5"
@@ -70,11 +71,11 @@ func Router(config RouterConfig) http.Handler {
 	// Set default rate limit values if not provided
 	authRateLimit := config.AuthRateLimit
 	if authRateLimit == 0 {
-		authRateLimit = 10 // Default: 10 requests per window
+		authRateLimit = svcconfig.DefaultRateLimitRequests
 	}
 	authRateLimitWindow := config.AuthRateLimitWindow
 	if authRateLimitWindow == 0 {
-		authRateLimitWindow = 1 * time.Minute // Default: 1 minute window
+		authRateLimitWindow = svcconfig.DefaultRateLimitWindow
 	}
 
 	// API v1 routes with security middleware

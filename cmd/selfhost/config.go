@@ -7,6 +7,8 @@ import (
 	"os"
 	"strconv"
 	"time"
+
+	usersSelfhost "github.com/andrew-craig/cairn-reader/services/users/selfhost"
 )
 
 // Config holds the unified configuration for the self-hosted binary.
@@ -91,8 +93,8 @@ func loadConfig() *Config {
 		JWTPrivateKeyFile: getEnv("JWT_PRIVATE_KEY_FILE", "/data/keys/private.pem"),
 		JWTPublicKeyFile:  getEnv("JWT_PUBLIC_KEY_FILE", "/data/keys/public.pem"),
 		JWTAutoGenerate:   getEnvBool("JWT_AUTO_GENERATE", true),
-		JWTAccessExpiry:   getEnvDuration("JWT_ACCESS_EXPIRY", 15*time.Minute),
-		JWTRefreshExpiry:  getEnvDuration("JWT_REFRESH_EXPIRY", 7*24*time.Hour),
+		JWTAccessExpiry:   getEnvDuration("JWT_ACCESS_EXPIRY", usersSelfhost.DefaultJWTAccessExpiry),
+		JWTRefreshExpiry:  getEnvDuration("JWT_REFRESH_EXPIRY", usersSelfhost.DefaultJWTRefreshExpiry),
 
 		InternalAPIKey:    internalKey,
 		EmailIngestAPIKey: emailIngestKey,

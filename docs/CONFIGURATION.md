@@ -82,7 +82,7 @@ The User Service handles authentication and account management, requiring HashiC
 |----------|------|----------|---------|-------------|
 | `JWT_PRIVATE_KEY_PATH` | string | No | `secret/data/jwt/private-key` | Vault path to RSA private key |
 | `JWT_PUBLIC_KEY_PATH` | string | No | `secret/data/jwt/public-key` | Vault path to RSA public key |
-| `JWT_ACCESS_TOKEN_EXPIRY` | duration | No | `60m` | Access token lifetime (recommended: 15m-60m) |
+| `JWT_ACCESS_TOKEN_EXPIRY` | duration | No | `15m` | Access token lifetime |
 | `JWT_REFRESH_TOKEN_EXPIRY` | duration | No | `720h` (30 days) | Refresh token lifetime |
 | `JWT_KEY_ROTATION_INTERVAL` | duration | No | `24h` | How often to check Vault for new keys |
 
@@ -95,10 +95,10 @@ The User Service handles authentication and account management, requiring HashiC
 | `BCRYPT_COST` | int | No | `12` | Bcrypt cost factor (10-14, higher = slower) |
 | `MIN_PASSWORD_LENGTH` | int | No | `8` | Minimum password length |
 | `REQUIRE_PASSWORD_COMPLEXITY` | bool | No | `true` | Require uppercase, lowercase, digit, special char |
-| `RATE_LIMIT_REQUESTS` | int | No | `100` | Max requests per window |
+| `RATE_LIMIT_REQUESTS` | int | No | `10` | Max requests per window, per client IP |
 | `RATE_LIMIT_WINDOW` | duration | No | `1m` | Rate limit time window |
 
-**Rate Limiting**: Applied to authentication endpoints (`/auth/*`) to prevent brute force attacks.
+**Rate Limiting**: Applied to authentication endpoints (`/auth/*`, including token refresh and logout) to prevent brute force attacks. All of them share one limit per client IP.
 
 ### Logging Configuration
 
@@ -138,7 +138,7 @@ VAULT_NAMESPACE=
 # JWT Configuration
 JWT_PRIVATE_KEY_PATH=secret/data/jwt/private-key
 JWT_PUBLIC_KEY_PATH=secret/data/jwt/public-key
-JWT_ACCESS_TOKEN_EXPIRY=60m
+JWT_ACCESS_TOKEN_EXPIRY=15m
 JWT_REFRESH_TOKEN_EXPIRY=720h  # 30 days
 JWT_KEY_ROTATION_INTERVAL=24h
 
@@ -146,7 +146,7 @@ JWT_KEY_ROTATION_INTERVAL=24h
 BCRYPT_COST=12
 MIN_PASSWORD_LENGTH=8
 REQUIRE_PASSWORD_COMPLEXITY=true
-RATE_LIMIT_REQUESTS=100
+RATE_LIMIT_REQUESTS=10
 RATE_LIMIT_WINDOW=1m
 
 # Logging
@@ -186,15 +186,15 @@ VAULT_TOKEN_RENEWAL_INTERVAL=1h
 # JWT Configuration
 JWT_PRIVATE_KEY_PATH=secret/data/jwt/private-key
 JWT_PUBLIC_KEY_PATH=secret/data/jwt/public-key
-JWT_ACCESS_TOKEN_EXPIRY=15m  # Shorter in production
-JWT_REFRESH_TOKEN_EXPIRY=168h  # 7 days in production
+JWT_ACCESS_TOKEN_EXPIRY=15m
+JWT_REFRESH_TOKEN_EXPIRY=720h  # 30 days
 JWT_KEY_ROTATION_INTERVAL=24h
 
 # Security
 BCRYPT_COST=12
 MIN_PASSWORD_LENGTH=12  # Stricter in production
 REQUIRE_PASSWORD_COMPLEXITY=true
-RATE_LIMIT_REQUESTS=10  # Stricter rate limiting
+RATE_LIMIT_REQUESTS=10
 RATE_LIMIT_WINDOW=1m
 
 # Logging
@@ -246,8 +246,6 @@ vault kv put secret/jwt/public-key value=@public.pem
 - ✅ Use `ENVIRONMENT=production`
 - ✅ Enable SSL for database (`DB_SSLMODE=require`)
 - ✅ Use AppRole authentication for Vault (not token)
-- ✅ Shorter access token expiry (15 minutes recommended)
-- ✅ Stricter rate limiting (10 requests/minute on auth endpoints)
 - ✅ Use `LOG_FORMAT=json` for structured logging
 - ✅ Rotate JWT keys periodically (manual or automated)
 - ✅ Use strong passwords for database (min 32 characters)
@@ -291,7 +289,8 @@ vault kv get -field=value secret/jwt/private-key | head -1
 
 **Rate Limiting Too Aggressive**:
 - Increase `RATE_LIMIT_REQUESTS` or `RATE_LIMIT_WINDOW`
-- Default: 100 requests per minute (production: 10 requests per minute on auth endpoints)
+- Default: 10 requests per minute per client IP on auth endpoints
+- Check that every proxy in front of the service passes the client address on in `X-Forwarded-For`; otherwise all clients share one limit
 
 ### Service-Specific Notes
 
@@ -501,12 +500,14 @@ The single-container build (`cmd/selfhost`, see [infrastructure/docker/selfhost/
 | `DB_MAX_CONNS` / `DB_MIN_CONNS` | `3` / `1` | Per-service pool max open / idle connections |
 | `JWT_PRIVATE_KEY_FILE` / `JWT_PUBLIC_KEY_FILE` | `/data/keys/private.pem` / `/data/keys/public.pem` | JWT key files (no Vault) |
 | `JWT_AUTO_GENERATE` | `true` | Generate the key pair on first run |
-| `JWT_ACCESS_EXPIRY` / `JWT_REFRESH_EXPIRY` | `15m` / `168h` | Token lifetimes |
+| `JWT_ACCESS_EXPIRY` / `JWT_REFRESH_EXPIRY` | `15m` / `720h` | Token lifetimes |
 | `INTERNAL_API_KEY` / `INGEST_API_KEY` | generated | Random value generated at startup when unset |
 | `BCRYPT_COST` | `12` | Bcrypt cost factor |
 | `EMAIL_DOMAIN` | `read.cairnapp.com` | Domain for per-user ingest addresses |
 | `WEB_DIR` | `/app/web` | Directory of the bundled web UI |
 | `LOG_LEVEL` / `LOG_FORMAT` | `info` / `text` | Logging |
+
+Password complexity (required) and the auth rate limit (10 requests per minute per client IP) match the User Service defaults and are not configurable in this build.
 
 ### Client Configuration
 
