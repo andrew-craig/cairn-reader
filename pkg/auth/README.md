@@ -291,7 +291,7 @@ The package expects JWT tokens in the following format:
   "aud": "cairn-api",
   "sub": "550e8400-e29b-41d4-a716-446655440000",
   "iat": 1640000000,
-  "exp": 1640003600,
+  "exp": 1640000900,
   "nbf": 1640000000
 }
 ```
@@ -391,7 +391,7 @@ func handleListUserContents(w http.ResponseWriter, r *http.Request) {
 3. **Handle Key Rotation**: Use a `KeyRefresher` (see below) so the validator picks up rotated keys
 4. **Validate Issuer/Audience**: Always set these to prevent token misuse
 5. **Use HTTPS in Production**: JWT tokens should only be transmitted over TLS
-6. **Set Short Token Expiry**: The User Service issues access tokens valid for 60 minutes by default (`JWT_ACCESS_TOKEN_EXPIRY`)
+6. **Set Short Token Expiry**: The User Service issues access tokens valid for 15 minutes by default (`JWT_ACCESS_TOKEN_EXPIRY`)
 7. **Log Authentication Failures**: For security monitoring and debugging
 
 ## Key Rotation Support

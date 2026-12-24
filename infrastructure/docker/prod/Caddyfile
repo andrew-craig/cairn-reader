@@ -1,6 +1,15 @@
 # Cairn Production Reverse Proxy Configuration
 # Serving plain HTTP on port 8080 — TLS is terminated by the host nginx reverse proxy.
 
+{
+	servers {
+		# Requests arrive from the host nginx over the Docker network. Without this,
+		# Caddy replaces X-Forwarded-For with nginx's address, and the User Service's
+		# per-IP auth rate limit counts every client as one.
+		trusted_proxies static private_ranges
+	}
+}
+
 http://:8080 {
 	# ──────────────────────────────────────────────
 	# Security Headers

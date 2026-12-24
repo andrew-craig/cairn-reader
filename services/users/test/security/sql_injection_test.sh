@@ -49,6 +49,9 @@ function test_sql_injection() {
     if [ "$status" -eq 400 ] || [ "$status" -eq 401 ] || [ "$status" -eq 409 ]; then
         echo -e "${GREEN}✓ PASS${NC}: $description (status: $status)"
         pass_count=$((pass_count + 1))
+    elif [ "$status" -eq 429 ]; then
+        echo -e "${RED}✗ FAIL${NC}: $description (rate limited before reaching the handler; raise the service's RATE_LIMIT_REQUESTS)"
+        fail_count=$((fail_count + 1))
     elif [ "$status" -eq 200 ]; then
         echo -e "${RED}✗ FAIL${NC}: $description (SQL injection may have succeeded - status: 200)"
         log_verbose "Response: $body"

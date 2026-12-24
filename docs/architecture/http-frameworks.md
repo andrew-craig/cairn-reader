@@ -64,7 +64,7 @@ Ports are container-internal ports; see the Port Reference in [docs/ARCHITECTURE
 
 | Service | Container port | Router file | Auth type | Extra middleware |
 |---|---|---|---|---|
-| User Service | 8080 | `services/users/internal/handlers/router.go` | JWT (`RequireAuth`) | Rate limit on `/auth/*` (`RATE_LIMIT_REQUESTS`, default 100 per `RATE_LIMIT_WINDOW`, default 1m), CORS |
+| User Service | 8080 | `services/users/internal/handlers/router.go` | JWT (`RequireAuth`) | Rate limit on `/auth/*` (`RATE_LIMIT_REQUESTS`, default 10 per `RATE_LIMIT_WINDOW`, default 1m), CORS |
 | Content Service | 8080 | `services/read/content/internal/api/router.go` | JWT + Internal API key | `ValidateJSON` globally, CORS |
 | Ingest RSS Service | 8081 | `services/read/fetcher/internal/api/router.go` | Internal API key | 60s request timeout |
 | Email Ingest Service | 8087 | `services/read/email/internal/api/router.go` | JWT + API key (`/ingest`) + Internal API key | RealIP (chi built-in), CORS |
