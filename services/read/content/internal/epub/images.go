@@ -44,8 +44,9 @@ const (
 	jpegQuality     = 85
 )
 
-// decodeSlots bounds the decoded images in memory across all exports.
-var decodeSlots = make(chan struct{}, 2)
+// decodeSlot allows one decoded image in memory at a time across all exports:
+// a single large 16-bit PNG takes over 200 MB, and small hosts have 1 GB.
+var decodeSlot = make(chan struct{}, 1)
 
 var errTrackingPixel = errors.New("tracking pixel")
 
@@ -141,8 +142,8 @@ func fetchImage(ctx context.Context, url string) (data []byte, mediaType string,
 	}
 
 	select {
-	case decodeSlots <- struct{}{}:
-		defer func() { <-decodeSlots }()
+	case decodeSlot <- struct{}{}:
+		defer func() { <-decodeSlot }()
 	case <-ctx.Done():
 		return nil, "", ctx.Err()
 	}
