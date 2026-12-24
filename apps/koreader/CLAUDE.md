@@ -37,8 +37,8 @@ downloads the unread articles in Reads as EPUB files and sends finished, favouri
 
 - The oldest KOReader version tested is 2024.11. Check that KOReader functions you use exist there: a missing one in
   the menu crashes KOReader.
-- Don't trust the result of `file:write` or `file:flush`: once LuaJIT has compiled them, they can report success on a
-  full disk. Check the file's size, as `Store:flush` does.
+- Don't rely on the result of `file:flush` to notice a full disk: with LuaJIT's compiler on, it was seen to return true
+  after a failed write. Check the file's size, as `Store:flush` does.
 - `JSON.decode` turns `null` into a function, so check types rather than truthiness.
 - Module names start with `cairn_`: KOReader puts every plugin's folder on one `package.path`.
 - Never log tokens or passwords.

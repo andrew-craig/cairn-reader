@@ -93,7 +93,7 @@ function Api:send(method, path, body, token, save_to)
 
     if file then
         if io.type(file) == "file" then file:close() end
-        -- Neither the sink nor LuaJIT reports every failed write (see Store:flush).
+        -- The sink ignores errors when it closes the file, and file:flush can hide them (see Store:flush).
         if lfs.attributes(save_to, "size") ~= received then return nil, { kind = "file" } end
     end
     if not headers then return nil, { kind = "network" } end

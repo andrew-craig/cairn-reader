@@ -28,8 +28,8 @@ function Store:new(path)
 end
 
 --- Saves to a new file first, so a full disk or a power cut leaves the previous one intact. LuaSettings:flush doesn't
--- do that, and doesn't report errors. The size is what shows a failed write: once LuaJIT has compiled file:write and
--- file:flush, they repeat a failed call and return the second result.
+-- do that, and doesn't report errors. The size is what shows a failed write: with LuaJIT's compiler on, file:flush
+-- was seen to return true after the system had refused the write.
 -- @return whether everything is saved
 function Store:flush()
     local new_path = self.path .. ".new"
