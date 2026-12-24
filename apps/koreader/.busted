@@ -1,0 +1,8 @@
+return {
+    default = {
+        -- KOReader runs plugins on LuaJIT and puts the plugin folder on package.path.
+        lua = "luajit",
+        lpath = "cairn.koplugin/?.lua",
+        ROOT = { "spec" },
+    },
+}

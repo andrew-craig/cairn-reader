@@ -60,6 +60,7 @@ cairn/
 │   ├── ios/                 # Native Swift/SwiftUI iOS app
 │   ├── mobile/              # React Native (Expo) Android app
 │   ├── web/                 # React (Vite) web app
+│   ├── koreader/            # KOReader plugin (Lua) for e-readers
 │   └── shared/              # @cairn/shared: API config layer and types used by Android and web
 │
 ├── services/
