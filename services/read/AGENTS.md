@@ -136,6 +136,7 @@ services/read/
 │   │   ├── repository/       # Database layer
 │   │   ├── service/          # Business logic
 │   │   ├── processor/        # Content processing (readability, sanitization)
+│   │   ├── epub/             # EPUB export of an article, with images
 │   │   ├── jobs/             # Background jobs (feed expiry + orphaned content cleanup)
 │   │   └── config/           # Configuration
 │   ├── migrations/           # Database migrations
@@ -486,6 +487,10 @@ GET    /api/v1/content/user/{user_id}/{content_id}   → Get a single user-conte
        Auth: Bearer <JWT token>
        Returns: 401 if missing/invalid token, 403 if accessing other user's content
 
+GET    /api/v1/content/user/{user_id}/{content_id}/epub → Download the item as an EPUB with images (see EPUB Export)
+       Auth: Bearer <JWT token>
+       Returns: application/epub+zip; errors as for the item itself
+
 PATCH  /api/v1/content/user/{user_id}/{content_id}   → Update user metadata
        Auth: Bearer <JWT token>
        Body: {"status": "unread|reading|completed|archived", "is_favorite": true,
@@ -533,6 +538,17 @@ POST   /api/v1/internal/content/user/bulk            → Bulk add (internal serv
        Body: [{"user_id": "...", "url": "...", ...}, ...]
        Note: Used by internal services (Ingest RSS, Email Ingest) only
 ```
+
+#### EPUB Export
+
+`content/internal/epub` turns `cleaned_html` into an EPUB 3 file on each request; nothing is cached.
+
+- Images are fetched only through `pkg/rss/fetch`, so the SSRF guard covers them and their redirects
+- Limits are constants in `images.go`: 100 images, 10 MB per download, 20 MB embedded in total, 25 megapixels
+  per image, 20 seconds for all images. The time limit has to stay below the 30-second `WriteTimeout` in
+  `content/cmd/content/main.go` and `cmd/selfhost/main.go`; the handler extends the deadline for the download itself
+- Images wider than 1404 px, larger than 1 MB, or in GIF or WebP become JPEGs. SVG and AVIF aren't supported
+- An image that fails is replaced by its alt text and never fails the export
 
 ### Ingest RSS Service (port 8085)
 
@@ -600,6 +616,7 @@ All routes under `/api/v1/content/user/{user_id}`, plus `/api/v1/content/detect`
 - `GET /api/v1/content/user/{user_id}/count` - Count user contents
 - `GET /api/v1/content/user/{user_id}/search` - Search user contents
 - `GET /api/v1/content/user/{user_id}/{content_id}` - Get a single user-content item
+- `GET /api/v1/content/user/{user_id}/{content_id}/epub` - Download a user-content item as an EPUB
 - `PATCH /api/v1/content/user/{user_id}/{content_id}` - Update content metadata
 - `DELETE /api/v1/content/user/{user_id}/{content_id}` - Delete from user
 - `PUT /api/v1/content/user/{user_id}/{content_id}/feedback` - Report bad extraction

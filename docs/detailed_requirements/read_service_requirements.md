@@ -732,7 +732,7 @@ Potential additions for future iterations:
 - Tags and collections
 - Highlights and annotations
 - Reading statistics and streaks
-- Export functionality (Markdown, PDF, EPUB)
+- Export functionality (Markdown, PDF)
 - Content sharing between users
 
 ### Technical Improvements
