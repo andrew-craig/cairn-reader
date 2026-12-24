@@ -8,8 +8,8 @@ It doesn't show your Feed list, and you can't save new articles from it.
 
 ## What you need
 
-- An e-reader or other device with KOReader. So far the plugin has only been tested in KOReader 2026.07.1 on Linux,
-  not on a physical e-reader.
+- An e-reader or other device with KOReader. So far the plugin has only been tested on Linux, in KOReader 2024.11 to
+  2026.07.1, not on a physical e-reader. Update KOReader if yours is older than 2024.11.
 - A Cairn account with an email address and password.
 - If you host Cairn yourself, a server version that can export articles as EPUB. Update the server first if yours is
   older.
@@ -115,6 +115,8 @@ KOReader keeps separate gestures for the file browser and for open books. Open a
   computer.
 - **Every article fails with "The download failed."** If you host Cairn yourself, the server is probably too old to
   export EPUB files.
+- **"Could not write to the device."** The storage is probably full. Free some space and sync again before you restart
+  KOReader: until then, changes you made since are only in memory.
 - **"Your session has expired."** Sign in again. This happens when you haven't synced for a few weeks. Your articles
   and unsent changes are kept.
 - **Text in square brackets instead of an image.** The image couldn't be loaded, or it is in a format the export

@@ -17,8 +17,8 @@ downloads the unread articles in Reads as EPUB files and sends finished, favouri
 
 ## Sync rules
 
-- The order is: send the queue, list all of Reads, remove, download. An article stays on the device while the complete
-  list has it as unread or reading. Without a complete list nothing is removed.
+- The order is: send the queue, list all of Reads, remove, download. An article is removed when it is missing from the
+  complete list, or is completed or archived in it. Without a complete list nothing is removed.
 - Only files in the index are ever removed or replaced, and never the open one. Existing files are never overwritten.
 - Index and queue are kept per user ID. A change is queued for the account that owns the file, whoever is signed in.
 - Only a JSON reply counts as an answer from Cairn. Anything else (Wi-Fi login page, proxy error) is a network error.
@@ -35,6 +35,11 @@ downloads the unread articles in Reads as EPUB files and sends finished, favouri
 
 ## Conventions
 
+- The oldest KOReader version tested is 2024.11. Check that KOReader functions you use exist there: a missing one in
+  the menu crashes KOReader.
+- Don't trust the result of `file:write` or `file:flush`: once LuaJIT has compiled them, they can report success on a
+  full disk. Check the file's size, as `Store:flush` does.
+- `JSON.decode` turns `null` into a function, so check types rather than truthiness.
 - Module names start with `cairn_`: KOReader puts every plugin's folder on one `package.path`.
 - Never log tokens or passwords.
 - KOReader runs plugins on LuaJIT (Lua 5.1 syntax) and puts the plugin folder on `package.path`. `.busted` does the
