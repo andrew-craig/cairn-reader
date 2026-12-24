@@ -304,7 +304,7 @@ See individual service READMEs for migration instructions:
 
 ## License
 
-MIT
+Cairn is licensed under the [GNU Affero General Public License v3.0](LICENSE). The fonts in `apps/ios/CairnReader/Resources/Fonts` are under the SIL Open Font License, included alongside them.
 
 ## Contributing
 

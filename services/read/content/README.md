@@ -166,4 +166,4 @@ curl http://localhost:8083/health/ready
 
 ## License
 
-Proprietary
+Licensed under the [GNU Affero General Public License v3.0](../../../LICENSE).
