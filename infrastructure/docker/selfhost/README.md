@@ -161,6 +161,8 @@ server {
 }
 ```
 
+Keep the `X-Forwarded-For` line. Sign-in is limited to 10 auth requests per minute per client IP, and Cairn takes that IP from this header. Without it, all your users share one limit.
+
 **Example Caddy config (automatic TLS via Let's Encrypt):**
 
 ```caddyfile
@@ -168,6 +170,8 @@ cairn.example.com {
     reverse_proxy localhost:8099
 }
 ```
+
+Caddy sets `X-Forwarded-For` by itself. If another proxy, such as Cloudflare, is in front of Caddy, add its addresses to Caddy's [`trusted_proxies`](https://caddyserver.com/docs/caddyfile/options#trusted-proxies), or Caddy replaces the client's address with that proxy's.
 
 > **Why not terminate TLS inside the binary?** TLS certificate lifecycle (renewal, rotation, ACME) is a solved problem for dedicated tools like Caddy and nginx. Keeping the binary plain-HTTP preserves operator flexibility and matches how every other service in this project is deployed.
 

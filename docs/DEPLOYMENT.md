@@ -358,7 +358,26 @@ sudo ufw enable
 
 #### 5. Configure Domain and TLS
 
-The production compose file runs a **Caddy** reverse proxy that routes API paths to the services and serves the web app. Caddy serves plain HTTP on container port 8080, published only on the host loopback as `127.0.0.1:8099`. **TLS is terminated by a reverse proxy on the host (for example nginx with Let's Encrypt/certbot)**, which must proxy your domain to `http://127.0.0.1:8099` and set `X-Forwarded-Proto: https` and `X-Forwarded-For` (the User Service rate limits logins by client IP). The repository does not ship the host nginx configuration.
+The production compose file runs a **Caddy** reverse proxy that routes API paths to the services and serves the web app. Caddy serves plain HTTP on container port 8080, published only on the host loopback as `127.0.0.1:8099`. **TLS is terminated by a reverse proxy on the host (for example nginx with Let's Encrypt/certbot)**, which must proxy your domain to `http://127.0.0.1:8099`. The repository does not ship the host nginx configuration. It needs at least:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name cairn.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/cairn.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/cairn.example.com/privkey.pem;
+
+    location / {
+        proxy_pass http://127.0.0.1:8099;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
+```
+
+**`X-Forwarded-For` is required.** The User Service allows 10 auth requests per minute per client IP, and takes that IP from this header. Without it, every user counts as one client, and normal use can lock everyone out of signing in. Caddy passes the header on because its `trusted_proxies` setting covers the private addresses that nginx's requests arrive from.
 
 The routing configuration is in `infrastructure/docker/prod/Caddyfile`:
 
