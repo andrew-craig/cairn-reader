@@ -371,13 +371,15 @@ server {
     location / {
         proxy_pass http://127.0.0.1:8099;
         proxy_set_header Host              $host;
-        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For   $remote_addr;
         proxy_set_header X-Forwarded-Proto https;
     }
 }
 ```
 
 **`X-Forwarded-For` is required.** The User Service allows 10 auth requests per minute per client IP, and takes that IP from this header. Without it, every user counts as one client, and normal use can lock everyone out of signing in. Caddy passes the header on because its `trusted_proxies` setting covers the private addresses that nginx's requests arrive from.
+
+Use `$remote_addr`, not `$proxy_add_x_forwarded_for`. The service uses the first address in the header, and the second form keeps whatever the client sent there, so anyone could get around the limit with a made-up address. Behind Cloudflare, `$remote_addr` also needs the setup in [Marketing Site](#marketing-site).
 
 The routing configuration is in `infrastructure/docker/prod/Caddyfile`:
 
@@ -426,10 +428,18 @@ One-time setup:
    account ID as the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
 5. Deploy: merging to `main` runs `.github/workflows/site.yml`, or run `npm run deploy` in `apps/site`.
 
-Behind the Cloudflare proxy, every request reaches nginx from a Cloudflare IP. The services take the client IP (for
-login rate limiting and logs) from the first `X-Forwarded-For` entry, which Cloudflare sets to the real client. So
-the host nginx must append to that header (`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`), not
-replace it with `$remote_addr`. Cloudflare also limits request bodies (100 MB on the Free plan) and waits about 100
+Behind the Cloudflare proxy, every request reaches nginx from a Cloudflare IP, so nginx has to restore the client's
+address before it sets `X-Forwarded-For` to `$remote_addr` (the services use it for login rate limiting and logs). Add
+this to the `server` block, with one `set_real_ip_from` line for each range on
+[Cloudflare's list](https://www.cloudflare.com/ips/):
+
+```nginx
+set_real_ip_from 173.245.48.0/20;
+# ... the other Cloudflare ranges
+real_ip_header CF-Connecting-IP;
+```
+
+Cloudflare also limits request bodies (100 MB on the Free plan) and waits about 100
 seconds for an origin response.
 
 ---

@@ -155,13 +155,13 @@ server {
         proxy_pass http://localhost:8099;
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
-        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For   $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
 ```
 
-Keep the `X-Forwarded-For` line. Sign-in is limited to 10 auth requests per minute per client IP, and Cairn takes that IP from this header. Without it, all your users share one limit.
+Keep the `X-Forwarded-For` line. Sign-in is limited to 10 auth requests per minute per client IP, and Cairn takes that IP from this header. Without it, all your users share one limit. Don't use `$proxy_add_x_forwarded_for`: it keeps an address the client made up, which gets around the limit. If Cloudflare is in front of nginx, also set nginx's `set_real_ip_from` and `real_ip_header CF-Connecting-IP`, or everyone behind the same Cloudflare address shares a limit.
 
 **Example Caddy config (automatic TLS via Let's Encrypt):**
 
