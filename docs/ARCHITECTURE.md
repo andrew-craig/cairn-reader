@@ -501,14 +501,14 @@ Note on reuse detection: rotation and logout soft-revoke the previous token (`re
 ### JWT Token Management
 
 **Access Tokens**:
-- Lifetime: 15 minutes in the dev Docker Compose config (`JWT_ACCESS_TOKEN_EXPIRY`); code default is 60 minutes if the env var is unset
+- Lifetime: 15 minutes by default (`JWT_ACCESS_TOKEN_EXPIRY`)
 - Signed with RS256 (2048-bit RSA private key); a `kid` header identifies the signing key for rotation
 - Contains a `user_id` claim plus standard registered claims for authorization
 - Stateless validation using the public key — no database lookups
 - `iss` (`cairn-user-service`) and `aud` (`cairn-api`) are validated, not just the signature
 
 **Refresh Tokens**:
-- Lifetime: 7 days in the dev Docker Compose config (`JWT_REFRESH_TOKEN_EXPIRY`); code default is 30 days if the env var is unset
+- Lifetime: 30 days by default (`JWT_REFRESH_TOKEN_EXPIRY`)
 - Cryptographically random 32-byte token, base64url-encoded; stored as a SHA-256 hash (never the raw token)
 - Rotated on every use: new token issued, old token row marked revoked (`revoked_at`, retained until expiry), within the same `token_family`
 - Tracks `device_info` (User-Agent) and `ip_address` for security monitoring
@@ -680,7 +680,7 @@ A `password_reset_tokens` table existed briefly (migration `000006`) but was dro
 - Each `UserHandler` method then compares that authenticated `user_id` against the `{user_id}` path parameter (via the service layer, which returns a 403-mapped error on mismatch) — this check is service-layer logic, not a dedicated middleware
 
 **API Security**:
-- Rate limiting on the entire `/api/v1/auth/*` route group, per IP, in-memory (default 100 requests/minute, configurable via `RATE_LIMIT_REQUESTS`/`RATE_LIMIT_WINDOW`); `/api/v1/user/*` is not rate limited
+- Rate limiting on the entire `/api/v1/auth/*` route group, per IP, in-memory (default 10 requests/minute, configurable via `RATE_LIMIT_REQUESTS`/`RATE_LIMIT_WINDOW`); `/api/v1/user/*` is not rate limited
 - HTTPS required in production (`RequireHTTPS` middleware)
 - CORS is currently hardcoded to a permissive development configuration (allow-origin `*`) — not configurable via environment variables for this service
 - Security headers (CSP, HSTS, X-Frame-Options, X-Content-Type-Options)

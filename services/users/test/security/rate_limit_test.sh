@@ -14,7 +14,7 @@ function curl() {
     command curl -H "X-Forwarded-Proto: https" "$@"
 }
 VERBOSE="${VERBOSE:-0}"
-limit="${RATE_LIMIT_REQUESTS:-100}"
+limit="${RATE_LIMIT_REQUESTS:-10}"
 
 # Color output
 GREEN='\033[0;32m'

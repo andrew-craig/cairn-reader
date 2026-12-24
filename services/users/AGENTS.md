@@ -346,7 +346,7 @@ the `/api/v1/user` route group in `router.go`), exactly like every other service
 
 **Token Generation**:
 - Algorithm: RS256 (2048-bit RSA keys), with a `kid` header identifying the signing key for rotation
-- Lifetime: 60 minutes by default (configurable via `JWT_ACCESS_TOKEN_EXPIRY`)
+- Lifetime: 15 minutes by default (configurable via `JWT_ACCESS_TOKEN_EXPIRY`)
 - Claims: `user_id` (custom) plus standard registered claims - `iss`, `aud`, `sub`, `iat`, `exp`, `nbf`
 - Keys stored in HashiCorp Vault
 
@@ -365,7 +365,7 @@ the `/api/v1/user` route group in `router.go`), exactly like every other service
   "sub": "uuid-here",
   "iat": 1704801600,
   "nbf": 1704801600,
-  "exp": 1704805200
+  "exp": 1704802500
 }
 ```
 
@@ -476,7 +476,7 @@ There is no `services/users` middleware package — same-user enforcement lives 
 
 **Configuration**:
 - Applies to the entire `/api/v1/auth/*` route group per IP (single limit, not split by endpoint); `/api/v1/user/*` endpoints are not rate limited
-- Limit and window are configurable via `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW` (default: 100 requests per 1 minute); the router falls back to 10/minute only if `RATE_LIMIT_REQUESTS` resolves to 0
+- Limit and window are configurable via `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW` (default: 10 requests per 1 minute; the default also applies if either is set to 0)
 - Uses an in-memory store. `pkg/middleware` also contains a Redis-backed limiter (`NewRedisRateLimiter`), but the users service does not wire it up and has no Redis configuration
 
 **Protected Endpoints** (all routes under `/api/v1/auth`):
@@ -807,7 +807,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 
 ## Environment Variables
 
-Defaults below are the code defaults in `internal/config/config.go`. Durations use Go syntax (`15m`, `720h`); units like `d` are not supported and silently fall back to the default.
+Defaults below are the code defaults in `internal/config/config.go`. The self-host binary uses the same token lifetime, password complexity and rate limit defaults (`services/users/selfhost`). Durations use Go syntax (`15m`, `720h`); units like `d` are not supported and silently fall back to the default.
 
 ```bash
 # Server Configuration
@@ -840,7 +840,7 @@ JWT_PUBLIC_KEY_PATH=secret/data/jwt/public-key    # Vault path to public key (de
 JWT_KEY_ROTATION_INTERVAL=24h                # How often to check Vault for new keys (default: 24h)
 
 # JWT Configuration
-JWT_ACCESS_TOKEN_EXPIRY=60m                  # Access token lifetime (default: 60m)
+JWT_ACCESS_TOKEN_EXPIRY=15m                  # Access token lifetime (default: 15m)
 JWT_REFRESH_TOKEN_EXPIRY=720h                # Refresh token lifetime (default: 720h = 30 days)
 
 # Password Security
@@ -849,7 +849,7 @@ MIN_PASSWORD_LENGTH=8                        # Minimum password length (default:
 REQUIRE_PASSWORD_COMPLEXITY=true             # Require upper/lower/digit/special char (default: true)
 
 # Rate Limiting (applies to the /api/v1/auth/* route group only; /api/v1/user/* is not rate limited)
-RATE_LIMIT_REQUESTS=100                      # Requests per window per IP (default: 100)
+RATE_LIMIT_REQUESTS=10                       # Requests per window per IP (default: 10)
 RATE_LIMIT_WINDOW=1m                         # Rate limit window (default: 1m)
 
 # Logging
@@ -1126,7 +1126,7 @@ The centralized Docker Compose setup ([infrastructure/docker/dev/docker-compose.
 
 **JWT Security**:
 - RS256 algorithm only (not HS256)
-- Short-lived access tokens (60 minutes by default) and longer-lived refresh tokens (30 days by default); both configurable
+- Short-lived access tokens (15 minutes by default) and longer-lived refresh tokens (30 days by default); both configurable
 - Validate token signature, expiration, and claims
 
 **Refresh Token Security**:
@@ -1143,7 +1143,7 @@ The centralized Docker Compose setup ([infrastructure/docker/dev/docker-compose.
 - Security headers (CSP, HSTS, X-Frame-Options)
 
 **Rate Limiting**:
-- 100 requests/minute (default) on the `/api/v1/auth/*` route group, IP-based (prevent brute force)
+- 10 requests/minute (default) on the `/api/v1/auth/*` route group, IP-based (prevent brute force)
 - `/api/v1/user/*` endpoints are not rate limited
 - Rate limiting is in-memory per instance; a Redis-backed limiter exists in `pkg/middleware` but is not wired into the users service
 

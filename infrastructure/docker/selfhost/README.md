@@ -82,7 +82,9 @@ All settings go in `.env`. Only `DB_PASSWORD` is required. See `.env.example` fo
 | `INGEST_API_KEY` | *(generated each start)* | Email ingest API key for the Cloudflare Email Worker, upserted as `selfhost-default`; set a stable value |
 | `EMAIL_DOMAIN` | `read.cairnapp.com` | Domain for email ingestion |
 | `JWT_ACCESS_EXPIRY` | `15m` | Access token lifetime (not forwarded by compose, see above) |
-| `JWT_REFRESH_EXPIRY` | `168h` | Refresh token lifetime, 7 days (not forwarded by compose, see above) |
+| `JWT_REFRESH_EXPIRY` | `720h` | Refresh token lifetime, 30 days (not forwarded by compose, see above) |
+
+Two auth settings are fixed in this build: new passwords need at least 8 characters with an uppercase letter, a lowercase letter, a digit and a special character (existing passwords keep working), and `/api/v1/auth/*` allows 10 requests per minute per client IP.
 
 ### PostgreSQL tuning
 
@@ -153,11 +155,13 @@ server {
         proxy_pass http://localhost:8099;
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
-        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For   $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
 ```
+
+Keep the `X-Forwarded-For` line. Sign-in is limited to 10 auth requests per minute per client IP, and Cairn takes that IP from this header. Without it, all your users share one limit. Don't use `$proxy_add_x_forwarded_for`: it keeps an address the client made up, which gets around the limit. If Cloudflare is in front of nginx, also set nginx's `set_real_ip_from` and `real_ip_header CF-Connecting-IP`, or everyone behind the same Cloudflare address shares a limit.
 
 **Example Caddy config (automatic TLS via Let's Encrypt):**
 
@@ -166,6 +170,8 @@ cairn.example.com {
     reverse_proxy localhost:8099
 }
 ```
+
+Caddy sets `X-Forwarded-For` by itself. If another proxy, such as Cloudflare, is in front of Caddy, add its addresses to Caddy's [`trusted_proxies`](https://caddyserver.com/docs/caddyfile/options#trusted-proxies), or Caddy replaces the client's address with that proxy's.
 
 > **Why not terminate TLS inside the binary?** TLS certificate lifecycle (renewal, rotation, ACME) is a solved problem for dedicated tools like Caddy and nginx. Keeping the binary plain-HTTP preserves operator flexibility and matches how every other service in this project is deployed.
 

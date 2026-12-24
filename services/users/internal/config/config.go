@@ -7,6 +7,16 @@ import (
 	"github.com/andrew-craig/cairn-reader/pkg/env"
 )
 
+// Auth defaults, shared by the standalone service (Load) and the self-host
+// binary (services/users/selfhost), so both builds behave the same.
+const (
+	DefaultAccessTokenExpiry         = 15 * time.Minute
+	DefaultRefreshTokenExpiry        = 30 * 24 * time.Hour
+	DefaultRequirePasswordComplexity = true
+	DefaultRateLimitRequests         = 10
+	DefaultRateLimitWindow           = 1 * time.Minute
+)
+
 // Config holds all configuration for the user service
 type Config struct {
 	Server   ServerConfig
@@ -105,16 +115,16 @@ func Load() (*Config, error) {
 		JWT: JWTConfig{
 			PrivateKeyPath:      env.GetString("JWT_PRIVATE_KEY_PATH", "secret/data/jwt/private-key"),
 			PublicKeyPath:       env.GetString("JWT_PUBLIC_KEY_PATH", "secret/data/jwt/public-key"),
-			AccessTokenExpiry:   env.GetDuration("JWT_ACCESS_TOKEN_EXPIRY", 60*time.Minute),
-			RefreshTokenExpiry:  env.GetDuration("JWT_REFRESH_TOKEN_EXPIRY", 30*24*time.Hour),
+			AccessTokenExpiry:   env.GetDuration("JWT_ACCESS_TOKEN_EXPIRY", DefaultAccessTokenExpiry),
+			RefreshTokenExpiry:  env.GetDuration("JWT_REFRESH_TOKEN_EXPIRY", DefaultRefreshTokenExpiry),
 			KeyRotationInterval: env.GetDuration("JWT_KEY_ROTATION_INTERVAL", 24*time.Hour),
 		},
 		Security: SecurityConfig{
 			BcryptCost:                env.GetInt("BCRYPT_COST", 12),
 			MinPasswordLength:         env.GetInt("MIN_PASSWORD_LENGTH", 8),
-			RequirePasswordComplexity: env.GetBool("REQUIRE_PASSWORD_COMPLEXITY", true),
-			RateLimitRequests:         env.GetInt("RATE_LIMIT_REQUESTS", 100),
-			RateLimitWindow:           env.GetDuration("RATE_LIMIT_WINDOW", 1*time.Minute),
+			RequirePasswordComplexity: env.GetBool("REQUIRE_PASSWORD_COMPLEXITY", DefaultRequirePasswordComplexity),
+			RateLimitRequests:         env.GetInt("RATE_LIMIT_REQUESTS", DefaultRateLimitRequests),
+			RateLimitWindow:           env.GetDuration("RATE_LIMIT_WINDOW", DefaultRateLimitWindow),
 		},
 		Logging: LoggingConfig{
 			Level:  env.GetString("LOG_LEVEL", "info"),

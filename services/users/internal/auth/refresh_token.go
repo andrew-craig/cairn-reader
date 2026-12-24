@@ -12,6 +12,7 @@ import (
 
 	apperrors "github.com/andrew-craig/cairn-reader/pkg/errors"
 	"github.com/andrew-craig/cairn-reader/pkg/logging"
+	"github.com/andrew-craig/cairn-reader/services/users/internal/config"
 	"github.com/andrew-craig/cairn-reader/services/users/internal/database"
 	"github.com/andrew-craig/cairn-reader/services/users/internal/models"
 	"github.com/google/uuid"
@@ -30,8 +31,8 @@ const (
 	// This produces a base64 string of 43 characters
 	TokenLength = 32
 
-	// DefaultRefreshTokenExpiry is the default lifetime for refresh tokens (30 days)
-	DefaultRefreshTokenExpiry = 30 * 24 * time.Hour
+	// DefaultRefreshTokenExpiry is the default lifetime for refresh tokens
+	DefaultRefreshTokenExpiry = config.DefaultRefreshTokenExpiry
 )
 
 // RefreshTokenService handles refresh token operations including generation,
