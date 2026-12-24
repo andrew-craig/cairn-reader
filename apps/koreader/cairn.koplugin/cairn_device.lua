@@ -2,6 +2,7 @@
 What a sync needs from KOReader and the file system.
 ]]
 
+local Input = require("device").input
 local DocSettings = require("docsettings")
 local ReadHistory = require("readhistory")
 local Trapper = require("ui/trapper")
@@ -21,7 +22,8 @@ end
 
 --- The folder new articles go to, before the user has picked one.
 function Device.defaultFolder()
-    return ffiUtil.joinPath(filemanagerutil.getHomeFolder(), "Cairn")
+    local home = G_reader_settings:readSetting("home_dir") or filemanagerutil.getDefaultDir()
+    return ffiUtil.joinPath(home, "Cairn")
 end
 
 --- @param ui the ReaderUI or FileManager the plugin runs in
@@ -45,6 +47,8 @@ function Device.new(ui, store)
     function device.isFinished(path)
         local settings
         if device.isOpen(path) then
+            -- KOReader before 2026 only saves the percentage when the book closes.
+            if (ui.rolling or ui.paging):getLastPercent() == 1 then return true end
             settings = ui.doc_settings
         elseif DocSettings:hasSidecarFile(path) then
             settings = DocSettings:open(path)
@@ -73,7 +77,10 @@ function Device.new(ui, store)
         else
             text = T(_("Downloading %1 of %2:\n%3"), index, total, title)
         end
-        return Trapper:info(text .. "\n\n" .. _("Tap to cancel."))
+        local go_on = Trapper:info(text .. "\n\n" .. _("Tap to cancel."))
+        -- KOReader ignores taps for up to 0.8 s after each new message. When requests are quick, that is all the time.
+        Input:inhibitInputUntil(false)
+        return go_on
     end
 
     return device
