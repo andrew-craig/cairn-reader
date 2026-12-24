@@ -282,7 +282,6 @@ function Cairn:signOut(menu)
 end
 
 function Cairn:onCairnSync()
-    if syncing then return true end
     if not store:session() then
         self:showSignIn()
         return true
@@ -294,6 +293,8 @@ function Cairn:onCairnSync()
 end
 
 function Cairn:sync()
+    -- Checked here, as a second tap can come while Wi-Fi is still connecting.
+    if syncing then return end
     syncing = true
     if self.ui.document then
         -- Brings the open article's reading position up to date.
