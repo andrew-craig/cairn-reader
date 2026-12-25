@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.cairnapp.cairnreader.app.CairnTheme
 import com.cairnapp.cairnreader.app.RootView
@@ -108,7 +109,7 @@ class MainTabsTests {
     fun backPopsAScreenThenReturnsToReadsThenLeavesTheApp() {
         showTabs()
         tab("You").performClick()
-        compose.onNodeWithText("Account").performClick()
+        compose.onNodeWithText("Account").performScrollTo().performClick()
         compose.onNodeWithText("Bookmarks").assertDoesNotExist()
 
         pressBack()
@@ -123,7 +124,7 @@ class MainTabsTests {
     fun aTabKeepsItsScreensAndReselectingItReturnsToItsRoot() {
         showTabs()
         tab("You").performClick()
-        compose.onNodeWithText("Account").performClick()
+        compose.onNodeWithText("Account").performScrollTo().performClick()
         tab("Feed").performClick()
         tab("You").performClick()
         compose.onNodeWithText("Bookmarks").assertDoesNotExist()
@@ -154,7 +155,7 @@ class MainTabsTests {
         compose.runOnUiThread { navigation.navigate(navigation.top, article) }
         tab("Reads").assertDoesNotExist()
         compose.runOnUiThread { navigation.select(MainTab.YOU) }
-        compose.onNodeWithText("Account").performClick()
+        compose.onNodeWithText("Account").performScrollTo().performClick()
 
         restoration.emulateSavedInstanceStateRestore()
 

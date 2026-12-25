@@ -3,6 +3,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Android 17 asks the user before an app may reach a local address: a self-hosted server at home.
+         Requested by LoginScreen, only for such a server. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <!-- No backup or device transfer: the session is encrypted with a Keystore key that never leaves the
          device, and the database is a copy of the server's data.
@@ -20,7 +23,8 @@
         android:theme="@style/Theme.CairnReader.Starting">
         <activity
             android:name=".app.MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

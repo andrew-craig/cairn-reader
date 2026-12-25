@@ -179,4 +179,38 @@ class ServerConfigTests {
         assertNull(preferences.data.value[ServerConfig.KEY])
         assertFalse(server.setURL(ServerConfig.DEFAULT_URL))
     }
+
+    @Test
+    fun recognisesServersOnTheLocalNetwork() {
+        val cases = mapOf(
+            "https://10.0.0.5" to true,
+            "https://172.16.0.1" to true,
+            "https://172.31.255.1:8443" to true,
+            "https://192.168.1.20/cairn" to true,
+            "https://169.254.1.1" to true,
+            "https://[fe80::1]" to true,
+            "https://[fd12:3456::1]:8443" to true,
+            "https://[::ffff:192.168.1.2]" to true,
+            "https://cairn.local" to true,
+            "https://Cairn.LOCAL." to true,
+            "https://nas" to true,
+            "https://nas:8443" to true,
+            ServerConfig.DEFAULT_URL to false,
+            "https://selfhost.example.com" to false,
+            "https://10.example.com" to false,
+            "https://local.example.com" to false,
+            "https://notlocal.com" to false,
+            "https://8.8.8.8" to false,
+            "https://172.15.0.1" to false,
+            "https://172.32.0.1" to false,
+            "https://192.169.0.1" to false,
+            "https://[2606:4700::1111]" to false,
+            // The device itself, which needs no permission.
+            "http://localhost:8080" to false,
+            "http://127.0.0.1" to false,
+            "http://[::1]" to false,
+            "not a url" to false,
+        )
+        assertEquals(cases, cases.mapValues { (url, _) -> ServerConfig.isLocalNetwork(url) })
+    }
 }

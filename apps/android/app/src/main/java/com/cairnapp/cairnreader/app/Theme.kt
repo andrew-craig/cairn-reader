@@ -56,7 +56,9 @@ internal fun materialColors(colors: CairnColors) = ColorScheme(
     onBackground = colors.text,
     surface = colors.background,
     onSurface = colors.text,
-    surfaceVariant = colors.card,
+    // Not card: Material looks a container's content colour up by the container's value, so a role that
+    // shares the card's colour gives its own content colour to every sheet, menu and dialog.
+    surfaceVariant = colors.hover,
     onSurfaceVariant = colors.textSecondary,
     surfaceTint = colors.card,
     inverseSurface = colors.text,
@@ -64,8 +66,8 @@ internal fun materialColors(colors: CairnColors) = ColorScheme(
     error = colors.error,
     // Not onAccent: white on the dark mode's error is only 3.4:1.
     onError = colors.background,
-    errorContainer = colors.card,
-    onErrorContainer = colors.error,
+    errorContainer = colors.error,
+    onErrorContainer = colors.background,
     // Outlines of controls (text fields, switches) need 3:1, which the border token does not have.
     outline = colors.textSecondary,
     outlineVariant = colors.border,
