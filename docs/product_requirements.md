@@ -88,6 +88,7 @@ See `services/read/email/CLAUDE.md` for the pipeline.
 
 #### 2.5 Content Management
 - **Delete Articles**: Remove articles from personal reading list
+- **EPUB Export**: Download an article as an EPUB with its images. API only, for the KOReader plugin; the apps don't offer it
 - **Notes**: Add personal notes to articles (future enhancement)
 - **Tags**: Organize with custom tags (future enhancement)
 
@@ -163,7 +164,7 @@ The following features are **not** included in the initial release:
 - Advanced search (full content search, filters)
 - Content recommendations based on individual reading history
 - Import from other services (Pocket, Instapaper, etc.)
-- Export functionality (Markdown, PDF, EPUB)
+- Export functionality (Markdown, PDF)
 - Reading analytics and statistics
 - Email notifications
 - Custom collections/folders
@@ -178,7 +179,7 @@ The following features are **not** included in the initial release:
 - Reading time estimates
 - Content archiving (snapshot articles at save time)
 - Multiple content sources (web scraper, email forwarding, Pocket import)
-- Export to various formats (Markdown, PDF, EPUB)
+- Export to various formats (Markdown, PDF)
 
 ### User Features
 - Highlights and annotations
