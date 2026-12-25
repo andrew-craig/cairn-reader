@@ -167,7 +167,8 @@ class MainTabsTests {
     fun aRejectedArchiveIsReported() {
         showTabs()
 
-        runBlocking {
+        // Not `runBlocking`: a screen's coroutine can hold the database and need this thread to let go.
+        scope.launch {
             val session = sessionModel.session!!
             session.mutations.archive("a1")
             session.outbox.drain()

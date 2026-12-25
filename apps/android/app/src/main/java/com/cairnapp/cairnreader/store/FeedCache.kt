@@ -8,6 +8,8 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
@@ -20,35 +22,47 @@ import kotlinx.serialization.json.Json
 class FeedCache(file: File) {
     private val file = AtomicFile(file)
 
+    /**
+     * One operation at a time, in the order asked: an `AtomicFile` does no locking of its own, and
+     * opening it to read deletes what a write in progress has written.
+     */
+    private val access = Mutex()
+
     /** Throws an [IOException] when the file cannot be written. */
-    suspend fun save(articles: List<Article>) = withContext(Dispatchers.IO) {
-        val data = Json.encodeToString(articles).toByteArray()
-        val output = file.startWrite()
-        try {
-            output.write(data)
-            file.finishWrite(output)
-        } catch (e: IOException) {
-            file.failWrite(output)
-            throw e
+    suspend fun save(articles: List<Article>) = access.withLock {
+        withContext(Dispatchers.IO) {
+            val data = Json.encodeToString(articles).toByteArray()
+            val output = file.startWrite()
+            try {
+                output.write(data)
+                file.finishWrite(output)
+            } catch (e: IOException) {
+                file.failWrite(output)
+                throw e
+            }
         }
     }
 
     /** The saved page; empty when nothing is saved or the file cannot be read. */
-    suspend fun load(): List<Article> = withContext(Dispatchers.IO) {
-        try {
-            Json.decodeFromString<List<Article>>(file.readFully().decodeToString())
-        } catch (_: FileNotFoundException) {
-            emptyList()
-        } catch (e: IOException) {
-            Log.e(TAG, "Loading the cached Feed failed", e)
-            emptyList()
-        } catch (e: IllegalArgumentException) {
-            Log.e(TAG, "Decoding the cached Feed failed", e)
-            emptyList()
+    suspend fun load(): List<Article> = access.withLock {
+        withContext(Dispatchers.IO) {
+            try {
+                Json.decodeFromString<List<Article>>(file.readFully().decodeToString())
+            } catch (_: FileNotFoundException) {
+                emptyList()
+            } catch (e: IOException) {
+                Log.e(TAG, "Loading the cached Feed failed", e)
+                emptyList()
+            } catch (e: IllegalArgumentException) {
+                Log.e(TAG, "Decoding the cached Feed failed", e)
+                emptyList()
+            }
         }
     }
 
-    suspend fun clear() = withContext(Dispatchers.IO) { file.delete() }
+    suspend fun clear() = access.withLock {
+        withContext(Dispatchers.IO) { file.delete() }
+    }
 
     companion object {
         private const val TAG = "store"
