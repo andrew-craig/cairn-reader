@@ -7,6 +7,7 @@ This document provides a detailed overview of Cairn's architecture, design decis
 - [System Overview](#system-overview)
 - [iOS App](#ios-app)
 - [Android App](#android-app)
+- [React Native App](#react-native-app)
 - [Web App](#web-app)
 - [User Service](#user-service)
 - [Read Service](#read-service)
@@ -25,7 +26,7 @@ Cairn is a microservices-based read-it-later application backend designed for sc
 flowchart TB
     subgraph Clients["Client Layer"]
         IOS["iOS App<br/>Swift / SwiftUI"]
-        Mobile["Android App<br/>React Native / Expo"]
+        Mobile["Android App<br/>Kotlin / Compose"]
         Web["Web App<br/>React / Vite"]
     end
 
@@ -81,7 +82,7 @@ The selfhost single-container build (`infrastructure/docker/selfhost/`) runs eve
 
 ## iOS App
 
-The iOS App (`apps/ios`) is a native Swift/SwiftUI client and the only iOS build; it replaced the React Native app's iOS build and keeps its bundle id (`com.cairnapp.cairnreader`). It talks to the same REST APIs and follows the same offline model as the Android App below, built from system components (`TabView`, `NavigationStack`, `List`, `.searchable`, `.swipeActions`, sheets and forms).
+The iOS App (`apps/ios`) is a native Swift/SwiftUI client and the only iOS build; it replaced the React Native app's iOS build and keeps its bundle id (`com.cairnapp.cairnreader`). It talks to the same REST APIs and follows the same offline model as the React Native App below, built from system components (`TabView`, `NavigationStack`, `List`, `.searchable`, `.swipeActions`, sheets and forms).
 
 **Technology Stack**:
 - Swift 6, SwiftUI, iOS 26 minimum (iPhone and iPad)
@@ -94,7 +95,19 @@ The iOS App (`apps/ios`) is a native Swift/SwiftUI client and the only iOS build
 
 ## Android App
 
-The Android App (`apps/mobile`) is a React Native (Expo) client for Android (it also runs on web for development) that lets users save and read articles from RSS feeds, newsletters, and manually added links. It contains no business logic of its own — auth and storage both live in the backend services — and acts as a thin REST client with local persistence for tokens and an offline-friendly article cache.
+The Android App (`apps/android`) is a native Kotlin/Jetpack Compose client, ported from the iOS App and developed together with it: the same types, rules and data ownership, with Material 3 components. It is not released yet; it replaces the React Native App below once it has passed QA on physical devices.
+
+**Technology Stack**:
+- Kotlin, Jetpack Compose with Material 3, Navigation 3; Android 10 (API 29) minimum
+- A file encrypted with an Android Keystore key for the session; `ANDROID_ID` as the device ID for device login
+- Room (SQLite) for the per-user Reads store and outbox; DataStore for the server URL
+- OkHttp for requests; `ConnectivityManager` for connectivity; a `WebView` for the reader, with the iOS App's page, stylesheet and fonts
+
+See [apps/android/CLAUDE.md](/apps/android/CLAUDE.md) for the code layout, how it maps to the iOS code, and where the two deliberately differ.
+
+## React Native App
+
+The React Native App (`apps/mobile`) is the previous Android client: it gets no new features and is removed once the native Android App replaces it. It is an Expo client for Android (it also runs on web for development) that lets users save and read articles from RSS feeds, newsletters, and manually added links. It contains no business logic of its own — auth and storage both live in the backend services — and acts as a thin REST client with local persistence for tokens and an offline-friendly article cache.
 
 ### Service Purpose and Responsibilities
 
@@ -117,7 +130,7 @@ The Android App (`apps/mobile`) is a React Native (Expo) client for Android (it 
 
 ```mermaid
 flowchart LR
-    subgraph MobileApp["Android App (React Native / Expo)"]
+    subgraph MobileApp["React Native App (Expo)"]
         direction TB
         Login["LoginScreen<br/>device ID or email/password"]
         AddArticle["AddArticleScreen<br/>(global modal, + header button)"]
@@ -208,7 +221,7 @@ The Web App is a React (Vite) browser client offering the same core reading expe
 **Core Responsibilities**:
 - Route-based navigation across Feed, Reads, and You (account/rss/newsletters/bookmarks/about), guarded by a `RequireAuth` route wrapper
 - Email/password authentication only — browsers have no Expo device identifier, so device-ID login (mobile-only) isn't offered
-- A service layer: `AuthService` comes from `@cairn/shared` (shared with Android); `ReadService` and `SystemService` live in `apps/web/src/services` and are ported from the Android app's equivalents, with a `localStorage` adapter (`storage.ts`)
+- A service layer: `AuthService` comes from `@cairn/shared` (shared with the React Native App); `ReadService` and `SystemService` live in `apps/web/src/services` and are ported from the React Native App's equivalents, with a `localStorage` adapter (`storage.ts`)
 - Session persistence via `localStorage`, with proactive token refresh and a single 401-retry choke point (`fetchWithAuth`)
 - Same-origin backend resolution by default (`window.location.origin`), overridable via `VITE_API_URL` in development — this is what lets the selfhost single-container build (port `8099`) serve the SPA and all APIs behind one origin
 
@@ -288,7 +301,7 @@ flowchart TB
 
 ### Authentication and Session Handling
 
-- `AuthService` is the `@cairn/shared` implementation (Android subclasses it to add device-ID login and account upgrade). The web app wires in a `localStorage` storage adapter instead of `AsyncStorage` and uses email/password login only — there is no device-ID login.
+- `AuthService` is the `@cairn/shared` implementation (the React Native App subclasses it to add device-ID login and account upgrade). The web app wires in a `localStorage` storage adapter instead of `AsyncStorage` and uses email/password login only — there is no device-ID login.
 - Tokens (`access_token`, `refresh_token`, `expires_at`, `user`) are cached both in static class fields and `localStorage`, so any tab reload rehydrates the session via `AuthService.initialize()`.
 - `AuthService.fetchWithAuth()` is the single choke point every authenticated service call goes through: it proactively refreshes a token expiring within 5 minutes, and reactively retries once on an HTTP 401 before giving up and clearing the session.
 - `AuthContext` wraps the router, exposes `{ user, isAuthenticated, isLoading, login, logout }`, and subscribes to `AuthService.onAuthStateChange` so a token wipe triggered deep inside a service call (e.g. a failed refresh) is reflected in the UI and redirects to `/login` via the `RequireAuth` route guard.

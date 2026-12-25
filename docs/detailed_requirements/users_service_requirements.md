@@ -4,7 +4,7 @@
 
 Cairn is a read-it-later service that helps users read their longform content.
 
-Cairn is implemented as a native iOS app (Swift/SwiftUI), an Android app (React Native/Expo), a React/Vite web app, and a modular backend implemented in Go.
+Cairn is implemented as a native iOS app (Swift/SwiftUI), a native Android app (Kotlin/Compose), a React/Vite web app, and a modular backend implemented in Go.
 
 The Cairn User Service is responsible for managing users access to the service, and managing their user account. It implements stateless JWT authentication with refresh token capability.
 

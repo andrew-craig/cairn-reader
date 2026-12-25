@@ -1,6 +1,6 @@
 # CLAUDE.md - iOS App (native)
 
-Native Swift/SwiftUI iOS client and the only iOS build (it replaced the React Native app's iOS build). Android ships from the Expo app in `apps/mobile`, so a user-facing mobile change is implemented twice: here for iOS and in `apps/mobile` for Android. Same backend, same bundle id (`com.cairnapp.cairnreader`) as the React Native build it replaced; the RN code that behaviour was ported from still lives in `apps/mobile`.
+Native Swift/SwiftUI iOS client and the only iOS build (it replaced the React Native app's iOS build). The Android app is its native Kotlin/Compose counterpart in `apps/android`, and the two are developed together: a user-facing mobile change is implemented in both. See [Working on iOS and Android together](/apps/android/CLAUDE.md#working-on-ios-and-android-together) for how the code maps and where the apps deliberately differ. Same backend, same bundle id (`com.cairnapp.cairnreader`) as the React Native build it replaced; the RN code that behaviour was ported from still lives in `apps/mobile`.
 
 ## Layout
 
@@ -23,6 +23,8 @@ apps/ios/
 ```
 
 Add a Swift file by creating it in the right folder; the synchronized groups pick it up, so `project.pbxproj` does not change. Folders that do not exist yet are created by the first task that needs them.
+
+`Resources/Reader` and `Resources/Fonts` are also packaged into the Android app from here, and `Icons.xcassets` has converted copies there: a change to any of them is a change to both apps.
 
 ## Settings
 

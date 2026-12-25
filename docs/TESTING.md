@@ -15,7 +15,7 @@ This document provides comprehensive testing guidelines for the Cairn backend se
   - [Read Service](#read-service)
   - [User Service](#user-service)
   - [Self-host binary and shared packages](#self-host-binary-and-shared-packages)
-  - [Web and Android Apps](#web-and-android-apps)
+  - [Web and React Native Apps](#web-and-react-native-apps)
   - [iOS App](#ios-app)
 - [Test Helpers and Utilities](#test-helpers-and-utilities)
 - [CI/CD Integration](#cicd-integration)
@@ -392,7 +392,7 @@ cd pkg/auth && go test ./...        # also pkg/config, pkg/logging, pkg/middlewa
 
 `services/users/selfhost` and the other `services/*/selfhost` packages carry their own unit tests and run with their service module.
 
-### Web and Android Apps
+### Web and React Native Apps
 
 The npm workspace root (`package.json`) contains `apps/web`, `apps/shared` and `apps/mobile`; run `npm ci` once from the repo root.
 
@@ -403,11 +403,11 @@ cd apps/web && npm test            # vitest run
 # Shared package: Vitest in plain Node (apps/shared/vitest.config.ts)
 cd apps/shared && npm test
 
-# Android (Expo) app: Jest with the jest-expo preset (apps/mobile/jest.config.js, jest.setup.ts)
+# React Native (Expo) app: Jest with the jest-expo preset (apps/mobile/jest.config.js, jest.setup.ts)
 cd apps/mobile && npm test         # npm run test:ci for jest --ci --coverage
 ```
 
-Tests are colocated as `*.test.ts(x)` next to the source. There is no Playwright or other automated browser/device end-to-end suite in the repo. See [Web App](/apps/web/CLAUDE.md#testing) and [Android App](/apps/mobile/CLAUDE.md#development-workflow) for conventions and patterns.
+Tests are colocated as `*.test.ts(x)` next to the source. There is no Playwright or other automated browser/device end-to-end suite in the repo. See [Web App](/apps/web/CLAUDE.md#testing) and [React Native App](/apps/mobile/CLAUDE.md#development-workflow) for conventions and patterns.
 
 ### iOS App
 
@@ -420,6 +420,16 @@ xcodebuild test -project CairnReader.xcodeproj -scheme CairnReader \
 ```
 
 Sessions without a Mac rely on the `ios-checks.yml` workflow. See [iOS App](/apps/ios/CLAUDE.md#build-and-test).
+
+### Android App
+
+`apps/android/app/src/test` holds unit tests (JUnit, with Robolectric for those that need Android, including Compose UI tests). They run on the JVM on any platform with JDK 21 and the Android SDK, without an emulator:
+
+```bash
+cd apps/android && ./gradlew testDebugUnitTest
+```
+
+A user-facing mobile change gets the same test cases in the iOS and Android suites. See [Android App](/apps/android/CLAUDE.md#build-and-test), which also covers running an emulator on Linux.
 
 ### KOReader Plugin
 
@@ -524,6 +534,7 @@ Workflows live in `.github/workflows/`; test-related ones are:
 | `web-checks.yml` | `tsc --noEmit`, ESLint, `npx vitest run` for `apps/web`, and `tsc` + `vitest run` for `apps/shared` |
 | `mobile-checks.yml` | `tsc --noEmit`, ESLint, `npx jest --ci --coverage`, an Expo Android bundle export, and `knip` (dead code) for `apps/mobile` |
 | `ios-checks.yml` | `xcodebuild build` and `xcodebuild test` for `apps/ios` on an iOS 26 simulator (`macos-26` runner) |
+| `android-checks.yml` | `lintDebug`, `testDebugUnitTest`, `assembleRelease` and `assembleDebug` for `apps/android`; attaches the debug APK |
 | `koreader-checks.yml` | luacheck and busted for the KOReader plugin in `apps/koreader` |
 | `selfhost-compose-smoke.yml` | Builds the self-host image, starts `infrastructure/docker/selfhost` with Docker Compose and checks `/health/live` |
 | `docker-build-*.yml` (per service) | On pull requests, builds the service image without pushing; on `main` and `v*` tags, pushes it to GHCR |
