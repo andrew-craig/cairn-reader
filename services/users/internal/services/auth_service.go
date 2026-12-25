@@ -401,7 +401,7 @@ func (s *authService) RefreshAccessToken(ctx context.Context, refreshToken, devi
 	}
 
 	// Validate and rotate refresh token
-	newRefreshToken, userID, err := s.refreshTokenService.ValidateAndRotateToken(
+	newRefreshToken, userID, isRetry, err := s.refreshTokenService.ValidateAndRotateToken(
 		ctx,
 		refreshToken,
 		deviceInfoPtr,
@@ -432,6 +432,16 @@ func (s *authService) RefreshAccessToken(ctx context.Context, refreshToken, devi
 			slog.String("error", err.Error()),
 		)
 		return nil, fmt.Errorf("failed to validate refresh token: %w", err)
+	}
+
+	// A replay inside the retry window is allowed rather than treated as theft,
+	// so record it separately from an ordinary refresh.
+	if isRetry {
+		auditEvent("refresh_retry_granted",
+			slog.String("user_id", userID.String()),
+			slog.String("ip", ipAddress),
+			slog.String("user_agent", deviceInfo),
+		)
 	}
 
 	logging.FromContext(ctx).Debug("refresh token validation: token validated successfully",

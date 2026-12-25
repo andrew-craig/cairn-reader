@@ -691,7 +691,7 @@ A `password_reset_tokens` table existed briefly (migration `000006`) but was dro
 - Refresh tokens track `device_info` and `ip_address`
 - `last_login_at` on the user row for login monitoring
 - `last_used_at` on refresh tokens for usage tracking
-- Structured audit events (`account_created`, `login_success`, `login_failure`, `token_refreshed`, `token_reuse_detected`, …) logged via `slog`
+- Structured audit events (`account_created`, `login_success`, `login_failure`, `token_refreshed`, `token_reuse_detected`, `refresh_retry_granted`, …) logged via `slog`
 
 **Status**: Fully implemented. See [services/users/README.md](../services/users/README.md) for deployment details.
 

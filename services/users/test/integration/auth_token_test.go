@@ -81,7 +81,7 @@ func TestAuthService_TokenRefresh_Integration(t *testing.T) {
 		retry, err := authService.RefreshAccessToken(ctx, loginResponse.RefreshToken, "", "")
 		require.NoError(t, err)
 
-		// Both replacements work, so two requests refreshing at once are safe too
+		// Both the lost replacement and the retried one are valid
 		_, err = authService.RefreshAccessToken(ctx, retry.RefreshToken, "", "")
 		assert.NoError(t, err)
 		_, err = authService.RefreshAccessToken(ctx, lost.RefreshToken, "", "")

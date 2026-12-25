@@ -391,7 +391,8 @@ family. A retry does not extend the window. It is refused once the sign-in has
 ended (logout, logout-all or reuse detection), i.e. when the family has no active
 token. The replacement from the lost reply stays valid until it expires or the
 user logs out, since a client may have received it. Tradeoff: a stolen token
-replayed within the window is not flagged as theft.
+replayed within the window is not flagged as theft; each granted retry emits a
+`refresh_retry_granted` audit event so it can be found later.
 
 **Why Rotation?**
 - Limits window of exposure if refresh token is compromised

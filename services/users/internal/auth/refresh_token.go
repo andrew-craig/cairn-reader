@@ -128,11 +128,14 @@ func (s *RefreshTokenService) CreateRefreshToken(
 // - Reuse detection
 // - Token rotation
 // - Automatic revocation on compromise
+//
+// isRetry reports that the token had already been replaced and was exchanged
+// again inside the retry window.
 func (s *RefreshTokenService) ValidateAndRotateToken(
 	ctx context.Context,
 	token string,
 	deviceInfo, ipAddress *string,
-) (newToken string, userID uuid.UUID, err error) {
+) (newToken string, userID uuid.UUID, isRetry bool, err error) {
 	// Hash the incoming token
 	hash := hashToken(token)
 
@@ -140,21 +143,21 @@ func (s *RefreshTokenService) ValidateAndRotateToken(
 	tokenModel, err := s.repo.GetRefreshTokenByHash(ctx, hash)
 	if err != nil {
 		if errors.Is(err, apperrors.ErrTokenNotFound) {
-			return "", uuid.Nil, ErrRefreshTokenNotFound
+			return "", uuid.Nil, false, ErrRefreshTokenNotFound
 		}
-		return "", uuid.Nil, fmt.Errorf("failed to retrieve token: %w", err)
+		return "", uuid.Nil, false, fmt.Errorf("failed to retrieve token: %w", err)
 	}
 
 	// Check if token is expired
 	if tokenModel.IsExpired() {
 		// Clean up expired token
 		_ = s.repo.RevokeToken(ctx, tokenModel.ID)
-		return "", uuid.Nil, ErrTokenExpired
+		return "", uuid.Nil, false, ErrTokenExpired
 	}
 
-	isRetry, err := s.isRotationRetry(ctx, tokenModel)
+	isRetry, err = s.isRotationRetry(ctx, tokenModel)
 	if err != nil {
-		return "", uuid.Nil, err
+		return "", uuid.Nil, false, err
 	}
 
 	// Check for token reuse (compromise detection)
@@ -180,13 +183,13 @@ func (s *RefreshTokenService) ValidateAndRotateToken(
 				)
 			}
 		}
-		return "", uuid.Nil, ErrTokenReused
+		return "", uuid.Nil, false, ErrTokenReused
 	}
 
 	// Update last used timestamp to track usage
 	err = s.repo.UpdateLastUsedAt(ctx, tokenModel.ID)
 	if err != nil {
-		return "", uuid.Nil, fmt.Errorf("failed to update token usage: %w", err)
+		return "", uuid.Nil, false, fmt.Errorf("failed to update token usage: %w", err)
 	}
 
 	// Rotate: Create new token in the same family
@@ -198,13 +201,13 @@ func (s *RefreshTokenService) ValidateAndRotateToken(
 		tokenModel.TokenFamily,
 	)
 	if err != nil {
-		return "", uuid.Nil, fmt.Errorf("failed to create new token: %w", err)
+		return "", uuid.Nil, false, fmt.Errorf("failed to create new token: %w", err)
 	}
 
 	// On a retry the old token is already marked rotated. Leave rotated_at
 	// alone, so that repeated retries cannot extend the window.
 	if isRetry {
-		return newToken, tokenModel.UserID, nil
+		return newToken, tokenModel.UserID, true, nil
 	}
 
 	// Revoke the old token (completing the rotation)
@@ -219,7 +222,7 @@ func (s *RefreshTokenService) ValidateAndRotateToken(
 		)
 	}
 
-	return newToken, tokenModel.UserID, nil
+	return newToken, tokenModel.UserID, false, nil
 }
 
 // isTokenReused detects if a token has been used multiple times.

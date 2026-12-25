@@ -577,6 +577,28 @@ func TestAuthService_RefreshAccessToken(t *testing.T) {
 			"routine token expiry must not log at ERROR")
 	})
 
+	t.Run("retry after a lost reply is audited", func(t *testing.T) {
+		email := "refresh-retry@example.com"
+		defer cleanupTestUserByEmail(t, db, email)
+
+		registerResp, err := service.Register(ctx, email, "ValidPass123!")
+		require.NoError(t, err)
+
+		var buf bytes.Buffer
+		prevDefault := slog.Default()
+		slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+		defer slog.SetDefault(prevDefault)
+
+		_, err = service.RefreshAccessToken(ctx, registerResp.RefreshToken, "iPhone", "192.168.1.1")
+		require.NoError(t, err)
+		assert.NotContains(t, buf.String(), "refresh_retry_granted", "an ordinary refresh is not a retry")
+
+		_, err = service.RefreshAccessToken(ctx, registerResp.RefreshToken, "iPhone", "192.168.1.1")
+		require.NoError(t, err)
+		assert.Contains(t, buf.String(), `"event_type":"refresh_retry_granted"`)
+		assert.NotContains(t, buf.String(), "token_reuse_detected")
+	})
+
 	// Guards against C3: replaying a refresh token *after* it has already
 	// been legitimately rotated away is the actual threat this feature exists
 	// for, and must revoke the whole token family and emit a

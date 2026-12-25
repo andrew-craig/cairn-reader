@@ -220,9 +220,10 @@ func TestValidateAndRotateToken(t *testing.T) {
 			Return(&models.RefreshToken{ID: uuid.New(), UserID: userID}, nil)
 		repo.On("MarkTokenRotated", ctx, existingToken.ID).Return(nil)
 
-		newToken, returnedUserID, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
+		newToken, returnedUserID, isRetry, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
 
 		assert.NoError(t, err)
+		assert.False(t, isRetry)
 		assert.NotEmpty(t, newToken)
 		assert.NotEqual(t, token, newToken)
 		assert.Equal(t, userID, returnedUserID)
@@ -247,7 +248,7 @@ func TestValidateAndRotateToken(t *testing.T) {
 		repo.On("GetRefreshTokenByHash", ctx, hash).Return(expiredToken, nil)
 		repo.On("RevokeToken", ctx, expiredToken.ID).Return(nil)
 
-		newToken, returnedUserID, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
+		newToken, returnedUserID, _, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
 
 		assert.Error(t, err)
 		assert.Equal(t, ErrTokenExpired, err)
@@ -279,7 +280,7 @@ func TestValidateAndRotateToken(t *testing.T) {
 		repo.On("GetRefreshTokenByHash", ctx, hash).Return(reusedToken, nil)
 		repo.On("RevokeTokenFamily", ctx, tokenFamily).Return(nil)
 
-		newToken, returnedUserID, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
+		newToken, returnedUserID, _, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
 
 		assert.Error(t, err)
 		assert.Equal(t, ErrTokenReused, err)
@@ -310,7 +311,7 @@ func TestValidateAndRotateToken(t *testing.T) {
 		repo.On("GetRefreshTokenByHash", ctx, hash).Return(reusedToken, nil)
 		repo.On("RevokeAllUserTokens", ctx, userID).Return(nil)
 
-		newToken, returnedUserID, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
+		newToken, returnedUserID, _, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
 
 		assert.Error(t, err)
 		assert.Equal(t, ErrTokenReused, err)
@@ -327,7 +328,7 @@ func TestValidateAndRotateToken(t *testing.T) {
 
 		repo.On("GetRefreshTokenByHash", ctx, hash).Return(nil, apperrors.ErrTokenNotFound)
 
-		newToken, returnedUserID, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
+		newToken, returnedUserID, _, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
 
 		assert.Error(t, err)
 		assert.Equal(t, ErrRefreshTokenNotFound, err)
@@ -367,9 +368,10 @@ func TestValidateAndRotateToken_Retry(t *testing.T) {
 		repo.On("CreateRefreshToken", ctx, userID, mock.AnythingOfType("string"), mock.AnythingOfType("time.Time"), (*string)(nil), (*string)(nil), &tokenFamily).
 			Return(&models.RefreshToken{ID: uuid.New(), UserID: userID}, nil)
 
-		newToken, returnedUserID, err := service.ValidateAndRotateToken(ctx, token, nil, nil)
+		newToken, returnedUserID, isRetry, err := service.ValidateAndRotateToken(ctx, token, nil, nil)
 
 		assert.NoError(t, err)
+		assert.True(t, isRetry)
 		assert.NotEmpty(t, newToken)
 		assert.Equal(t, userID, returnedUserID)
 		// Marking it again would let repeated retries extend the window
@@ -381,7 +383,7 @@ func TestValidateAndRotateToken_Retry(t *testing.T) {
 		repo, service, token := setup(rotationRetryWindow)
 		repo.On("RevokeTokenFamily", ctx, tokenFamily).Return(nil)
 
-		_, _, err := service.ValidateAndRotateToken(ctx, token, nil, nil)
+		_, _, _, err := service.ValidateAndRotateToken(ctx, token, nil, nil)
 
 		assert.Equal(t, ErrTokenReused, err)
 		repo.AssertExpectations(t)
@@ -392,7 +394,7 @@ func TestValidateAndRotateToken_Retry(t *testing.T) {
 		repo.On("TokenFamilyHasActiveToken", ctx, tokenFamily).Return(false, nil)
 		repo.On("RevokeTokenFamily", ctx, tokenFamily).Return(nil)
 
-		_, _, err := service.ValidateAndRotateToken(ctx, token, nil, nil)
+		_, _, _, err := service.ValidateAndRotateToken(ctx, token, nil, nil)
 
 		assert.Equal(t, ErrTokenReused, err)
 		repo.AssertExpectations(t)
@@ -402,7 +404,7 @@ func TestValidateAndRotateToken_Retry(t *testing.T) {
 		repo, service, token := setup(time.Second)
 		repo.On("TokenFamilyHasActiveToken", ctx, tokenFamily).Return(false, fmt.Errorf("database error"))
 
-		_, _, err := service.ValidateAndRotateToken(ctx, token, nil, nil)
+		_, _, _, err := service.ValidateAndRotateToken(ctx, token, nil, nil)
 
 		assert.Error(t, err)
 		assert.NotErrorIs(t, err, ErrTokenReused)
@@ -608,7 +610,7 @@ func TestValidateAndRotateToken_EdgeCases(t *testing.T) {
 
 		repo.On("GetRefreshTokenByHash", ctx, hash).Return(nil, fmt.Errorf("database connection error"))
 
-		newToken, returnedUserID, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
+		newToken, returnedUserID, _, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
 
 		assert.Error(t, err)
 		assert.Empty(t, newToken)
@@ -635,7 +637,7 @@ func TestValidateAndRotateToken_EdgeCases(t *testing.T) {
 		repo.On("GetRefreshTokenByHash", ctx, hash).Return(existingToken, nil)
 		repo.On("UpdateLastUsedAt", ctx, existingToken.ID).Return(fmt.Errorf("update failed"))
 
-		newToken, returnedUserID, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
+		newToken, returnedUserID, _, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
 
 		assert.Error(t, err)
 		assert.Empty(t, newToken)
@@ -664,7 +666,7 @@ func TestValidateAndRotateToken_EdgeCases(t *testing.T) {
 		repo.On("CreateRefreshToken", ctx, userID, mock.AnythingOfType("string"), mock.AnythingOfType("time.Time"), &deviceInfo, &ipAddress, &tokenFamily).
 			Return(nil, fmt.Errorf("creation failed"))
 
-		newToken, returnedUserID, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
+		newToken, returnedUserID, _, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
 
 		assert.Error(t, err)
 		assert.Empty(t, newToken)
@@ -694,7 +696,7 @@ func TestValidateAndRotateToken_EdgeCases(t *testing.T) {
 			Return(&models.RefreshToken{ID: uuid.New(), UserID: userID}, nil)
 		repo.On("MarkTokenRotated", ctx, existingToken.ID).Return(fmt.Errorf("revocation failed"))
 
-		newToken, returnedUserID, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
+		newToken, returnedUserID, _, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
 
 		// Should still succeed even though revocation failed
 		assert.NoError(t, err)
@@ -725,7 +727,7 @@ func TestValidateAndRotateToken_EdgeCases(t *testing.T) {
 			Return(&models.RefreshToken{ID: uuid.New(), UserID: userID}, nil).Once()
 		repo.On("MarkTokenRotated", ctx, existingToken1.ID).Return(nil)
 
-		newToken1, _, err := service.ValidateAndRotateToken(ctx, token1, &deviceInfo, &ipAddress)
+		newToken1, _, _, err := service.ValidateAndRotateToken(ctx, token1, &deviceInfo, &ipAddress)
 		assert.NoError(t, err)
 		assert.NotEmpty(t, newToken1)
 		assert.NotEqual(t, token1, newToken1)
@@ -748,7 +750,7 @@ func TestValidateAndRotateToken_EdgeCases(t *testing.T) {
 			Return(&models.RefreshToken{ID: uuid.New(), UserID: userID}, nil).Once()
 		repo.On("MarkTokenRotated", ctx, existingToken2.ID).Return(nil)
 
-		newToken2, _, err := service.ValidateAndRotateToken(ctx, newToken1, &deviceInfo, &ipAddress)
+		newToken2, _, _, err := service.ValidateAndRotateToken(ctx, newToken1, &deviceInfo, &ipAddress)
 		assert.NoError(t, err)
 		assert.NotEmpty(t, newToken2)
 		assert.NotEqual(t, newToken1, newToken2)

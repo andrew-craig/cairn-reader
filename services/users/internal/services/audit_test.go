@@ -43,6 +43,7 @@ func TestAuditEvent_EventTypes(t *testing.T) {
 		"account_created",
 		"token_refreshed",
 		"token_reuse_detected",
+		"refresh_retry_granted",
 		"password_changed",
 	}
 
