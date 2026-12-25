@@ -5,6 +5,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.annotation.ColorRes
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.contentColorFor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -83,6 +84,14 @@ class DesignTokenTests {
                 val ratio = contrast(text, fill)
                 assertTrue("$name: $ratio", ratio >= 4.5)
             }
+        }
+    }
+
+    /** Sheets, menus and dialogs look their content colour up by their container's value. */
+    @Test
+    fun textOnCardsIsNotAnotherRolesColor() {
+        for (colors in listOf(LightColors, DarkColors)) {
+            assertEquals(colors.text, materialColors(colors).run { contentColorFor(surfaceContainerLow) })
         }
     }
 
