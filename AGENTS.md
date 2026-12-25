@@ -6,7 +6,7 @@ Cairn is a read-it-later application consisting of:
 - **iOS App** (Swift/SwiftUI, `apps/ios`): native iOS app with Feed, Reads and You tabs
 - **Android App** (React Native/Expo, `apps/mobile`): Android app with the same tabs
 - **Web App** (React/Vite): browser client with the same Feed, Reads and You structure
-- **KOReader Plugin** (Lua, `apps/koreader`): plugin for reading articles offline on e-readers; only a menu entry so far
+- **KOReader Plugin** (Lua, `apps/koreader`): plugin that downloads the unread articles in Reads as EPUB files for offline reading on e-readers and syncs finished, favourite and archive changes back
 - **Marketing Site** (Astro, `apps/site`): public home, pricing, privacy and terms pages for the hosted service only, served by Cloudflare on the app's hostname
 - **Backend Services** (Go): Microservices for content storage, ingestion, and user management
   - **Read Service**: Article storage, RSS subscriptions, and Feed/Reads routing

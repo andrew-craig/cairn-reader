@@ -8,6 +8,7 @@ Cairn is a monorepo containing:
 - **iOS App**: native Swift/SwiftUI application (`apps/ios`)
 - **Android App**: React Native (Expo) application (`apps/mobile`, Android only)
 - **Web App**: React/Vite browser client with the same Feed, Reads and You structure
+- **KOReader Plugin**: Lua plugin for reading articles offline on e-readers, see [apps/koreader/README.md](apps/koreader/README.md)
 - **Backend Services**: Go microservices for content management and ingestion
 - **Infrastructure**: Docker configuration and deployment scripts
 

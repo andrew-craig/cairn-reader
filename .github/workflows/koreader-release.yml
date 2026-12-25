@@ -1,0 +1,46 @@
+name: KOReader Plugin Release
+
+on:
+  push:
+    tags:
+      - 'koreader-v*'
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/koreader-checks.yml
+
+  release:
+    name: Build ZIP and create release
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build ZIP from the tracked files
+        run: git archive --format=zip --output="cairn-${TAG}.zip" HEAD:apps/koreader cairn.koplugin
+      - name: Take the release notes from the changelog
+        # Only a dated section counts, so a version still marked "unreleased" can't be released.
+        run: |
+          awk -v version="${TAG#koreader-v}" '
+            /^## / { found = $2 == version && $3 ~ /^\([0-9-]+\)$/; next }
+            found
+          ' apps/koreader/CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::apps/koreader/CHANGELOG.md has no dated section for ${TAG#koreader-v}"
+            exit 1
+          fi
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Not "latest": the repo has other components with releases of their own.
+        run: >
+          gh release create "$TAG" "cairn-${TAG}.zip"
+          --verify-tag --latest=false
+          --title "Cairn for KOReader ${TAG#koreader-v}"
+          --notes-file notes.md
