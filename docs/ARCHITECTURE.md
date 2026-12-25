@@ -1,6 +1,6 @@
 # Cairn Architecture
 
-This document provides a detailed overview of Cairn's architecture, design decisions, data flows, and technical implementation across the iOS app, the Android app, the web app, and all backend services.
+This document provides a detailed overview of Cairn's architecture, design decisions, data flows, and technical implementation across the iOS app, the Android app, the web app, the KOReader plugin, and all backend services.
 
 ## Table of Contents
 
@@ -9,6 +9,7 @@ This document provides a detailed overview of Cairn's architecture, design decis
 - [Android App](#android-app)
 - [React Native App](#react-native-app)
 - [Web App](#web-app)
+- [KOReader Plugin](#koreader-plugin)
 - [User Service](#user-service)
 - [Read Service](#read-service)
 - [Email Ingest Service](#email-ingest-service)
@@ -28,6 +29,7 @@ flowchart TB
         IOS["iOS App<br/>Swift / SwiftUI"]
         Mobile["Android App<br/>Kotlin / Compose"]
         Web["Web App<br/>React / Vite"]
+        KOReader["KOReader Plugin<br/>Lua"]
     end
 
     subgraph Backend["Backend Services"]
@@ -44,6 +46,8 @@ flowchart TB
     Mobile -->|REST| ReadSvc
     Web -->|REST| UserSvc
     Web -->|REST| ReadSvc
+    KOReader -->|REST| UserSvc
+    KOReader -->|REST| ReadSvc
     EmailSvc -->|"internal bulk delivery"| ReadSvc
 
     UserSvc --> DB
@@ -312,6 +316,12 @@ flowchart TB
 - `ReadService` and `SystemService` are thin, per-domain wrappers around `fetch`/`AuthService.fetchWithAuth`, each ported from the equivalent mobile service and adapted to `@cairn/shared`'s `getServerUrl()`.
 - `ReadService` talks to the Content Service for everything under `/api/v1/content/*` — the Feed and Reads lists (`?list=feed|reads`), search, saving/removing articles, URL/feed detection, the unified subscriptions list, and choosing Feed or Reads per source — and to the Email Ingest Service for the user's newsletter ingest address. The Content Service, not the browser, is what talks to the Ingest RSS Service server-to-server.
 - All response envelopes (`{ data, pagination? }` / `{ message | error }`) are parsed consistently, and backend DTOs are mapped into the shared `Article` UI shape before components ever see them.
+
+---
+
+## KOReader Plugin
+
+The KOReader Plugin (`apps/koreader`) is a Lua plugin for [KOReader](https://koreader.rocks), a reading app for e-readers. It signs in with email and password and syncs only when the user asks. A sync sends the queued changes (finished, favourite, archived), lists all of Reads, removes articles that are no longer there to read, and downloads new ones as EPUB files from the Content Service. See [apps/koreader/CLAUDE.md](/apps/koreader/CLAUDE.md) for the code layout and sync rules.
 
 ---
 

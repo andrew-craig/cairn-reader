@@ -16,12 +16,16 @@ import (
 	"github.com/andrew-craig/cairn-reader/pkg/auth"
 	"github.com/andrew-craig/cairn-reader/services/read/content/internal/api/dto"
 	"github.com/andrew-craig/cairn-reader/services/read/content/internal/api/middleware"
+	"github.com/andrew-craig/cairn-reader/services/read/content/internal/epub"
 	"github.com/andrew-craig/cairn-reader/services/read/content/internal/models"
 	"github.com/andrew-craig/cairn-reader/services/read/content/internal/repository"
 	"github.com/andrew-craig/cairn-reader/services/read/content/internal/service"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 )
+
+// epubDownloadTimeout bounds sending a finished EPUB to the client.
+const epubDownloadTimeout = 3 * time.Minute
 
 // paginationCursor is the decoded form of an opaque page cursor.
 type paginationCursor struct {
@@ -289,45 +293,8 @@ func (h *UserContentHandler) CountUserContents(w http.ResponseWriter, r *http.Re
 // GetUserContent handles GET /api/v1/content/user/:user_id/:content_id
 // Returns the full content detail including cleaned_html.
 func (h *UserContentHandler) GetUserContent(w http.ResponseWriter, r *http.Request) {
-	authenticatedUserID, err := auth.GetUserIDOrError(r.Context())
-	if err != nil {
-		slog.Error("user ID not found in context", slog.Any("error", err))
-		api.WriteError(w, http.StatusInternalServerError, api.ErrCodeInternal, "Authentication context error", nil, "v1")
-		return
-	}
-
-	userIDStr := chi.URLParam(r, "user_id")
-	userID, err := uuid.Parse(userIDStr)
-	if err != nil {
-		api.WriteError(w, http.StatusBadRequest, api.ErrCodeBadRequest, "Invalid user ID format", nil, "v1")
-		return
-	}
-
-	if authenticatedUserID != userID {
-		api.WriteError(w, http.StatusForbidden, api.ErrCodeForbidden, "User can only access their own content", nil, "v1")
-		return
-	}
-
-	contentIDStr := chi.URLParam(r, "content_id")
-	contentID, err := uuid.Parse(contentIDStr)
-	if err != nil {
-		api.WriteError(w, http.StatusBadRequest, api.ErrCodeBadRequest, "Invalid content ID format", nil, "v1")
-		return
-	}
-
-	userContent, err := h.userContentRepo.GetByUserAndContent(r.Context(), userID, contentID)
-	if err != nil {
-		api.WriteError(w, http.StatusInternalServerError, api.ErrCodeInternal, "Failed to fetch user content", nil, "v1")
-		return
-	}
-	if userContent == nil {
-		api.WriteError(w, http.StatusNotFound, api.ErrCodeNotFound, "User content not found", nil, "v1")
-		return
-	}
-
-	content, err := h.contentRepo.GetByID(r.Context(), contentID)
-	if err != nil {
-		api.WriteError(w, http.StatusInternalServerError, api.ErrCodeInternal, "Failed to fetch content", nil, "v1")
+	userContent, content, ok := h.loadUserContent(w, r)
+	if !ok {
 		return
 	}
 
@@ -345,6 +312,79 @@ func (h *UserContentHandler) GetUserContent(w http.ResponseWriter, r *http.Reque
 	}
 
 	api.WriteSuccess(w, http.StatusOK, response, "v1")
+}
+
+// GetUserContentEPUB handles GET /api/v1/content/user/:user_id/:content_id/epub
+// Returns the article as an EPUB with its images embedded.
+func (h *UserContentHandler) GetUserContentEPUB(w http.ResponseWriter, r *http.Request) {
+	_, content, ok := h.loadUserContent(w, r)
+	if !ok {
+		return
+	}
+
+	book, err := epub.Build(r.Context(), content)
+	if err != nil {
+		slog.Error("failed to build EPUB", slog.Any("error", err))
+		api.WriteError(w, http.StatusInternalServerError, api.ErrCodeInternal, "Failed to build EPUB", nil, "v1")
+		return
+	}
+
+	// Building has used up part of the server's WriteTimeout, and e-readers can
+	// be slow to download megabytes of images.
+	if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(epubDownloadTimeout)); err != nil {
+		slog.Warn("failed to extend write deadline for EPUB", slog.Any("error", err))
+	}
+	w.Header().Set("Content-Type", "application/epub+zip")
+	w.Header().Set("Content-Length", strconv.Itoa(len(book)))
+	_, _ = w.Write(book)
+}
+
+// loadUserContent fetches the item the path names, after checking it belongs to
+// the authenticated user. When it can't, it writes the error and returns ok=false.
+func (h *UserContentHandler) loadUserContent(w http.ResponseWriter, r *http.Request) (*models.UserContent, *models.Content, bool) {
+	authenticatedUserID, err := auth.GetUserIDOrError(r.Context())
+	if err != nil {
+		slog.Error("user ID not found in context", slog.Any("error", err))
+		api.WriteError(w, http.StatusInternalServerError, api.ErrCodeInternal, "Authentication context error", nil, "v1")
+		return nil, nil, false
+	}
+
+	userIDStr := chi.URLParam(r, "user_id")
+	userID, err := uuid.Parse(userIDStr)
+	if err != nil {
+		api.WriteError(w, http.StatusBadRequest, api.ErrCodeBadRequest, "Invalid user ID format", nil, "v1")
+		return nil, nil, false
+	}
+
+	if authenticatedUserID != userID {
+		api.WriteError(w, http.StatusForbidden, api.ErrCodeForbidden, "User can only access their own content", nil, "v1")
+		return nil, nil, false
+	}
+
+	contentIDStr := chi.URLParam(r, "content_id")
+	contentID, err := uuid.Parse(contentIDStr)
+	if err != nil {
+		api.WriteError(w, http.StatusBadRequest, api.ErrCodeBadRequest, "Invalid content ID format", nil, "v1")
+		return nil, nil, false
+	}
+
+	userContent, err := h.userContentRepo.GetByUserAndContent(r.Context(), userID, contentID)
+	if err != nil {
+		api.WriteError(w, http.StatusInternalServerError, api.ErrCodeInternal, "Failed to fetch user content", nil, "v1")
+		return nil, nil, false
+	}
+	if userContent == nil {
+		api.WriteError(w, http.StatusNotFound, api.ErrCodeNotFound, "User content not found", nil, "v1")
+		return nil, nil, false
+	}
+
+	content, err := h.contentRepo.GetByID(r.Context(), contentID)
+	if err != nil {
+		api.WriteError(w, http.StatusInternalServerError, api.ErrCodeInternal, "Failed to fetch content", nil, "v1")
+		return nil, nil, false
+	}
+
+	return userContent, content, true
 }
 
 // AddContentToUser handles POST /api/v1/content/user/:user_id

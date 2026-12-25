@@ -1408,6 +1408,79 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/v1/content/user/{user_id}/{content_id}/epub:
+    get:
+      tags:
+        - User Contents
+      summary: Download a content item as an EPUB
+      description: |
+        Returns the article as a single-chapter EPUB 3 file with its images embedded, built on
+        each request. Images are fetched from their source at that moment, so this can take up to
+        about 25 seconds. An image that can't be fetched or decoded (including SVG and AVIF) is
+        replaced by its alt text. An article without `cleaned_html` has only a title and a link to
+        the original.
+      operationId: getUserContentEPUB
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: User ID
+        - name: content_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Content ID
+      responses:
+        '200':
+          description: The EPUB file
+          headers:
+            Content-Length:
+              description: Size of the file in bytes
+              schema:
+                type: integer
+          content:
+            application/epub+zip:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Bad request - invalid user ID or content ID format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized - missing or invalid authentication token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - user can only access their own content
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: User-content relationship not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/v1/content/user/{user_id}/{content_id}/feedback:
     put:
       tags:

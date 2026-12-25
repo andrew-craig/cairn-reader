@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -1189,6 +1190,54 @@ func setupUserContentRequest(userID uuid.UUID, authUserID uuid.UUID, path string
 	// Add auth context
 	req = addAuthContextToRequest(req, authUserID)
 	return req
+}
+
+// TestGetUserContentEPUB covers the statuses the endpoint shares with
+// GetUserContent, and the response it sends when the user has the article.
+func TestGetUserContentEPUB(t *testing.T) {
+	userID, contentID := uuid.New(), uuid.New()
+
+	get := func(t *testing.T, authUserID uuid.UUID, contentIDParam string, owned *models.UserContent) *httptest.ResponseRecorder {
+		t.Helper()
+		mockUserContentRepo := new(MockUserContentRepository)
+		mockContentRepo := new(MockContentRepository)
+		mockUserContentRepo.On("GetByUserAndContent", mock.Anything, userID, contentID).Return(owned, nil).Maybe()
+		mockContentRepo.On("GetByID", mock.Anything, contentID).Return(&models.Content{
+			ID: contentID, Title: "Test Article", OriginalURL: "https://example.com", CleanedHTML: "<p>Test</p>",
+		}, nil).Maybe()
+		handler := NewUserContentHandler(mockUserContentRepo, mockContentRepo, nil, nil, nil, nil)
+
+		req := setupUserContentRequest(userID, authUserID, "/epub", http.MethodGet)
+		chi.RouteContext(req.Context()).URLParams.Add("content_id", contentIDParam)
+		w := httptest.NewRecorder()
+		handler.GetUserContentEPUB(w, req)
+
+		if owned == nil || authUserID != userID {
+			mockContentRepo.AssertNotCalled(t, "GetByID", mock.Anything, mock.Anything)
+		}
+		return w
+	}
+
+	t.Run("owned", func(t *testing.T) {
+		w := get(t, userID, contentID.String(), &models.UserContent{UserID: userID, ContentID: contentID})
+		assert.Equal(t, http.StatusOK, w.Code)
+		assert.Equal(t, "application/epub+zip", w.Header().Get("Content-Type"))
+		assert.Equal(t, strconv.Itoa(w.Body.Len()), w.Header().Get("Content-Length"))
+		assert.Equal(t, "PK", w.Body.String()[:2])
+	})
+	t.Run("not in the user's lists", func(t *testing.T) {
+		w := get(t, userID, contentID.String(), nil)
+		assert.Equal(t, http.StatusNotFound, w.Code)
+		assert.Contains(t, w.Body.String(), `"not_found"`)
+	})
+	t.Run("other user's path", func(t *testing.T) {
+		w := get(t, uuid.New(), contentID.String(), &models.UserContent{UserID: userID, ContentID: contentID})
+		assert.Equal(t, http.StatusForbidden, w.Code)
+	})
+	t.Run("invalid content ID", func(t *testing.T) {
+		w := get(t, userID, "nope", nil)
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+	})
 }
 
 // ============================================================================

@@ -35,13 +35,17 @@ The prod stack (`infrastructure/docker/prod/docker-compose.yml`) pulls these ima
 
 - `go-checks.yml` (Go Checks): formatting, `go vet`, builds, tests and integration tests for `cmd/`, `services/` and `pkg/`
 - `web-checks.yml` (Web App Checks): `tsc`, ESLint and Vitest for `apps/web` and `apps/shared`
-- `koreader-checks.yml` (KOReader Plugin Checks): luacheck and busted for `apps/koreader`
+- `koreader-checks.yml` (KOReader Plugin Checks): luacheck and busted for `apps/koreader`; also run by `koreader-release.yml`
 - `design-tokens.yml` (Design Tokens): fails if the generated color files differ from `design/tokens/colors.json`, see [design/tokens/README.md](/design/tokens/README.md)
 - `selfhost-compose-smoke.yml` (Selfhost Compose Smoke Test): builds the selfhost image and smoke-tests its Compose setup
 
 ## Deploy workflows
 
 - `site.yml` (Marketing Site): builds `apps/site` on pull requests and deploys it to Cloudflare on `main`, using the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets. See [apps/site/CLAUDE.md](/apps/site/CLAUDE.md)
+
+## KOReader plugin release
+
+`koreader-release.yml` (KOReader Plugin Release) runs when a tag like `koreader-v0.1.0` is pushed. It runs the KOReader Plugin Checks, builds a ZIP of `apps/koreader/cairn.koplugin` and attaches it to a GitHub release, with the notes from `apps/koreader/CHANGELOG.md`. It needs no secrets. See [apps/koreader/CLAUDE.md](/apps/koreader/CLAUDE.md#release).
 
 ## Setup
 
