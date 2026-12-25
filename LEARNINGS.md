@@ -415,3 +415,14 @@ the same PR: the app builds with `MemberImportVisibility`, so iterating a GRDB
 `AsyncValueObservation` needs `import GRDB` in that file; and a test that asserts
 "nothing happened yet" inside a time window needs a window far wider than the runner's
 scheduling jitter (seconds, not 300 ms).
+
+## Android WebView: dark mode does not reach the page before Android 13
+
+**What happened:** the native Android reader (AND-105) relied on
+`@media (prefers-color-scheme: dark)`, as iOS does. All unit tests passed, but on an
+Android 11 emulator article pages stayed light in dark mode: a WebView on Android 10 to
+12 never matches that query.
+
+**How to apply:** write the current theme's colours into the page (`ReaderTemplate.html`)
+instead of letting CSS choose. More generally, Robolectric does not render a WebView, so
+check a change to the reader page on an emulator or device, in both themes.
