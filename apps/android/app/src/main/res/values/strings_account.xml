@@ -21,7 +21,7 @@
     <string name="server_note">Point the app at a self-hosted Cairn server. Leave empty for the default.</string>
     <string name="server_reset">Reset to default</string>
     <string name="server_default">Default: %1$s</string>
-    <string name="local_network_refused">Server saved, but Cairn can’t reach devices on your network until you allow “Nearby devices” for it in the system settings.</string>
+    <string name="local_network_refused">Cairn can’t reach your server until you allow “Nearby devices” for it in the system settings.</string>
 
     <!-- You -->
     <string name="anonymous_user">Anonymous user</string>

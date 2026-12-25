@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ServerSheet(model: LoginModel, onSaved: () -> Unit, onDismiss: () -> Unit) {
+fun ServerSheet(model: LoginModel, onDismiss: () -> Unit) {
     var draft by rememberSaveable { mutableStateOf(model.serverURL) }
     val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     val scope = rememberCoroutineScope()
@@ -50,7 +50,6 @@ fun ServerSheet(model: LoginModel, onSaved: () -> Unit, onDismiss: () -> Unit) {
         model.viewModelScope.launch {
             model.serverURL = draft
             model.saveServer()
-            onSaved()
             hide()
         }
     }

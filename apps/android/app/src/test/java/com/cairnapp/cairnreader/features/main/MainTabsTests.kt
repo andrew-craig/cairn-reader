@@ -1,5 +1,6 @@
 package com.cairnapp.cairnreader.features.main
 
+import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.cairnapp.cairnreader.app.CairnTheme
+import com.cairnapp.cairnreader.app.LocalNetworkAccess
 import com.cairnapp.cairnreader.app.RootView
 import com.cairnapp.cairnreader.app.SessionModel
 import com.cairnapp.cairnreader.app.UserSession
@@ -31,6 +33,7 @@ import com.cairnapp.cairnreader.support.inMemoryDatabase
 import com.cairnapp.cairnreader.support.makeAuth
 import com.cairnapp.cairnreader.support.storedArticle
 import com.cairnapp.cairnreader.support.temporaryCache
+import java.net.InetAddress
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -41,6 +44,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 
 /** The signed-in shell, from `RootView` down. */
 @RunWith(AndroidJUnit4::class)
@@ -81,6 +85,15 @@ class MainTabsTests {
                     sessionModel.session!!, sessionModel, connectivity, SystemService(server.client()), navigation,
                 )
             }
+        }
+    }
+
+    private fun showRoot(serverAddress: String) {
+        val config = ServerConfig(InMemoryPreferences())
+        val access = LocalNetworkAccess(config) { listOf(InetAddress.getByName(serverAddress)) }
+        val loginModel = LoginModel(auth, config) {}
+        compose.setContent {
+            CairnTheme { RootView(sessionModel, connectivity, SystemService(server.client()), access, loginModel) }
         }
     }
 
@@ -181,15 +194,26 @@ class MainTabsTests {
         }
     }
 
+    /** Android only: the permission can be missing after the user signed in. */
+    @Test
+    fun aSignedInUserIsAskedForLocalNetworkAccess() {
+        signIn()
+        showRoot(serverAddress = "192.168.1.20")
+
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            shadowOf(compose.activity).lastRequestedPermission != null
+        }
+        assertEquals(
+            listOf(Manifest.permission.ACCESS_LOCAL_NETWORK),
+            shadowOf(compose.activity).lastRequestedPermission.requestedPermissions.toList(),
+        )
+    }
+
     @Test
     fun signingOutEndsNavigation() {
         signIn()
-        val loginModel = LoginModel(auth, ServerConfig(InMemoryPreferences())) {}
-        compose.setContent {
-            CairnTheme {
-                RootView(sessionModel, connectivity, SystemService(server.client()), loginModel)
-            }
-        }
+        showRoot(serverAddress = "203.0.113.5")
         tab("You").performClick()
         compose.onAllNodesWithText("Bookmarks").assertCountEquals(1)
 

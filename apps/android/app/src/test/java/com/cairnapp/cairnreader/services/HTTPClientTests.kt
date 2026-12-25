@@ -1,5 +1,6 @@
 package com.cairnapp.cairnreader.services
 
+import com.cairnapp.cairnreader.models.AuthResponse
 import com.cairnapp.cairnreader.models.ExtractionFeedbackCategory
 import com.cairnapp.cairnreader.models.ExtractionFeedbackRequest
 import com.cairnapp.cairnreader.models.ExtractionFeedbackResponse
@@ -26,6 +27,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.serializer
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.SocketEffect
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -123,6 +125,55 @@ class HTTPClientTests {
         }
     }
 
+    /** Android only: the parser's exception quotes the body, and callers log what they catch. */
+    @Test
+    fun anUndecodableBodyIsNotInTheError() = runTest {
+        val server = StubServer(StubServer.json(200, """{"data": {"access_token": secret-token"""))
+        val error = assertThrows<NetworkError.UndecodableBody> {
+            server.client().send(anyRequest, serializer<Envelope<AuthResponse>>())
+        }
+        val logged = error.stackTraceToString()
+        assertFalse(logged, "secret" in logged)
+        assertTrue(logged, "AuthResponse" in logged)
+        assertEquals("Unable to reach the server. Please try again later.", error.message)
+    }
+
+    /** The second reply is lost: the server closes the reused connection after reading the request. */
+    private suspend fun sendOverADroppedConnection(server: MockWebServer, request: HTTPRequest) {
+        server.start()
+        server.enqueue(MockResponse())
+        server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build())
+        server.enqueue(MockResponse())
+        val config = ServerConfig(InMemoryPreferences())
+        config.setURL(server.url("/").toString())
+        val client = HTTPClient(config, OkHttpClient())
+        client.send(anyRequest)
+        client.send(request)
+    }
+
+    /** Android only: OkHttp repeats requests by default. A repeated token refresh signs the user out. */
+    @Test
+    fun aRequestWithABodyIsNeverSentTwice() = runTest {
+        val requests = listOf(
+            HTTPRequest(Method.POST, "/x", body = "{}"), HTTPRequest(Method.POST, "/x"),
+            HTTPRequest(Method.PATCH, "/x", body = "{}"), HTTPRequest(Method.PUT, "/x", body = "{}"),
+        )
+        for (request in requests) {
+            MockWebServer().use { server ->
+                assertThrows<NetworkError.Unreachable> { sendOverADroppedConnection(server, request) }
+                assertEquals("$request", 2, server.requestCount)
+            }
+        }
+    }
+
+    @Test
+    fun aGETIsSentAgainWhenAReusedConnectionDrops() = runTest {
+        MockWebServer().use { server ->
+            sendOverADroppedConnection(server, anyRequest)
+            assertEquals(3, server.requestCount)
+        }
+    }
+
     /** Android only: over a real connection, which `URLSession` handles itself on iOS. */
     @Test
     fun aSilentServerTimesOutAndACancelledCallerCancelsTheCall() = runTest {
@@ -178,39 +229,5 @@ class ServerConfigTests {
         assertEquals(ServerConfig.DEFAULT_URL, server.url())
         assertNull(preferences.data.value[ServerConfig.KEY])
         assertFalse(server.setURL(ServerConfig.DEFAULT_URL))
-    }
-
-    @Test
-    fun recognisesServersOnTheLocalNetwork() {
-        val cases = mapOf(
-            "https://10.0.0.5" to true,
-            "https://172.16.0.1" to true,
-            "https://172.31.255.1:8443" to true,
-            "https://192.168.1.20/cairn" to true,
-            "https://169.254.1.1" to true,
-            "https://[fe80::1]" to true,
-            "https://[fd12:3456::1]:8443" to true,
-            "https://[::ffff:192.168.1.2]" to true,
-            "https://cairn.local" to true,
-            "https://Cairn.LOCAL." to true,
-            "https://nas" to true,
-            "https://nas:8443" to true,
-            ServerConfig.DEFAULT_URL to false,
-            "https://selfhost.example.com" to false,
-            "https://10.example.com" to false,
-            "https://local.example.com" to false,
-            "https://notlocal.com" to false,
-            "https://8.8.8.8" to false,
-            "https://172.15.0.1" to false,
-            "https://172.32.0.1" to false,
-            "https://192.169.0.1" to false,
-            "https://[2606:4700::1111]" to false,
-            // The device itself, which needs no permission.
-            "http://localhost:8080" to false,
-            "http://127.0.0.1" to false,
-            "http://[::1]" to false,
-            "not a url" to false,
-        )
-        assertEquals(cases, cases.mapValues { (url, _) -> ServerConfig.isLocalNetwork(url) })
     }
 }
