@@ -46,6 +46,16 @@ func (m *MockRefreshTokenRepository) RevokeToken(ctx context.Context, id uuid.UU
 	return args.Error(0)
 }
 
+func (m *MockRefreshTokenRepository) MarkTokenRotated(ctx context.Context, id uuid.UUID) error {
+	args := m.Called(ctx, id)
+	return args.Error(0)
+}
+
+func (m *MockRefreshTokenRepository) TokenFamilyHasActiveToken(ctx context.Context, tokenFamily uuid.UUID) (bool, error) {
+	args := m.Called(ctx, tokenFamily)
+	return args.Bool(0), args.Error(1)
+}
+
 func (m *MockRefreshTokenRepository) RevokeAllUserTokens(ctx context.Context, userID uuid.UUID) error {
 	args := m.Called(ctx, userID)
 	return args.Error(0)
@@ -208,7 +218,7 @@ func TestValidateAndRotateToken(t *testing.T) {
 		repo.On("UpdateLastUsedAt", ctx, existingToken.ID).Return(nil)
 		repo.On("CreateRefreshToken", ctx, userID, mock.AnythingOfType("string"), mock.AnythingOfType("time.Time"), &deviceInfo, &ipAddress, &tokenFamily).
 			Return(&models.RefreshToken{ID: uuid.New(), UserID: userID}, nil)
-		repo.On("RevokeToken", ctx, existingToken.ID).Return(nil)
+		repo.On("MarkTokenRotated", ctx, existingToken.ID).Return(nil)
 
 		newToken, returnedUserID, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
 
@@ -327,6 +337,79 @@ func TestValidateAndRotateToken(t *testing.T) {
 	})
 }
 
+func TestValidateAndRotateToken_Retry(t *testing.T) {
+	ctx := context.Background()
+	userID := uuid.New()
+	tokenFamily := uuid.New()
+
+	setup := func(rotatedAgo time.Duration) (*MockRefreshTokenRepository, *RefreshTokenService, string) {
+		repo := new(MockRefreshTokenRepository)
+		service := NewRefreshTokenService(repo, DefaultRefreshTokenExpiry)
+		token, hash, _ := service.GenerateToken()
+		rotatedAt := time.Now().UTC().Add(-rotatedAgo)
+		rotated := &models.RefreshToken{
+			ID:          uuid.New(),
+			UserID:      userID,
+			TokenHash:   hash,
+			ExpiresAt:   time.Now().UTC().Add(24 * time.Hour),
+			TokenFamily: &tokenFamily,
+			RevokedAt:   &rotatedAt,
+			RotatedAt:   &rotatedAt,
+		}
+		repo.On("GetRefreshTokenByHash", ctx, hash).Return(rotated, nil)
+		repo.On("UpdateLastUsedAt", ctx, rotated.ID).Return(nil).Maybe()
+		return repo, service, token
+	}
+
+	t.Run("inside the window issues a new token in the same family", func(t *testing.T) {
+		repo, service, token := setup(rotationRetryWindow - 5*time.Second)
+		repo.On("TokenFamilyHasActiveToken", ctx, tokenFamily).Return(true, nil)
+		repo.On("CreateRefreshToken", ctx, userID, mock.AnythingOfType("string"), mock.AnythingOfType("time.Time"), (*string)(nil), (*string)(nil), &tokenFamily).
+			Return(&models.RefreshToken{ID: uuid.New(), UserID: userID}, nil)
+
+		newToken, returnedUserID, err := service.ValidateAndRotateToken(ctx, token, nil, nil)
+
+		assert.NoError(t, err)
+		assert.NotEmpty(t, newToken)
+		assert.Equal(t, userID, returnedUserID)
+		// Marking it again would let repeated retries extend the window
+		repo.AssertNotCalled(t, "MarkTokenRotated", mock.Anything, mock.Anything)
+		repo.AssertExpectations(t)
+	})
+
+	t.Run("after the window is reuse", func(t *testing.T) {
+		repo, service, token := setup(rotationRetryWindow)
+		repo.On("RevokeTokenFamily", ctx, tokenFamily).Return(nil)
+
+		_, _, err := service.ValidateAndRotateToken(ctx, token, nil, nil)
+
+		assert.Equal(t, ErrTokenReused, err)
+		repo.AssertExpectations(t)
+	})
+
+	t.Run("inside the window is refused once the sign-in has ended", func(t *testing.T) {
+		repo, service, token := setup(time.Second)
+		repo.On("TokenFamilyHasActiveToken", ctx, tokenFamily).Return(false, nil)
+		repo.On("RevokeTokenFamily", ctx, tokenFamily).Return(nil)
+
+		_, _, err := service.ValidateAndRotateToken(ctx, token, nil, nil)
+
+		assert.Equal(t, ErrTokenReused, err)
+		repo.AssertExpectations(t)
+	})
+
+	t.Run("family lookup error does not revoke the sign-in", func(t *testing.T) {
+		repo, service, token := setup(time.Second)
+		repo.On("TokenFamilyHasActiveToken", ctx, tokenFamily).Return(false, fmt.Errorf("database error"))
+
+		_, _, err := service.ValidateAndRotateToken(ctx, token, nil, nil)
+
+		assert.Error(t, err)
+		assert.NotErrorIs(t, err, ErrTokenReused)
+		repo.AssertNotCalled(t, "RevokeTokenFamily", mock.Anything, mock.Anything)
+	})
+}
+
 func TestIsTokenReused(t *testing.T) {
 	repo := new(MockRefreshTokenRepository)
 	service := NewRefreshTokenService(repo, DefaultRefreshTokenExpiry)
@@ -362,6 +445,23 @@ func TestRevokeToken(t *testing.T) {
 
 		repo.On("GetRefreshTokenByHash", ctx, hash).Return(existingToken, nil)
 		repo.On("RevokeToken", ctx, tokenID).Return(nil)
+
+		err := service.RevokeToken(ctx, token)
+
+		assert.NoError(t, err)
+		repo.AssertExpectations(t)
+	})
+
+	t.Run("revokes the whole family", func(t *testing.T) {
+		repo := new(MockRefreshTokenRepository)
+		service := NewRefreshTokenService(repo, DefaultRefreshTokenExpiry)
+
+		token, hash, _ := service.GenerateToken()
+		tokenFamily := uuid.New()
+
+		repo.On("GetRefreshTokenByHash", ctx, hash).
+			Return(&models.RefreshToken{ID: uuid.New(), TokenHash: hash, TokenFamily: &tokenFamily}, nil)
+		repo.On("RevokeTokenFamily", ctx, tokenFamily).Return(nil)
 
 		err := service.RevokeToken(ctx, token)
 
@@ -592,7 +692,7 @@ func TestValidateAndRotateToken_EdgeCases(t *testing.T) {
 		repo.On("UpdateLastUsedAt", ctx, existingToken.ID).Return(nil)
 		repo.On("CreateRefreshToken", ctx, userID, mock.AnythingOfType("string"), mock.AnythingOfType("time.Time"), &deviceInfo, &ipAddress, &tokenFamily).
 			Return(&models.RefreshToken{ID: uuid.New(), UserID: userID}, nil)
-		repo.On("RevokeToken", ctx, existingToken.ID).Return(fmt.Errorf("revocation failed"))
+		repo.On("MarkTokenRotated", ctx, existingToken.ID).Return(fmt.Errorf("revocation failed"))
 
 		newToken, returnedUserID, err := service.ValidateAndRotateToken(ctx, token, &deviceInfo, &ipAddress)
 
@@ -623,7 +723,7 @@ func TestValidateAndRotateToken_EdgeCases(t *testing.T) {
 		repo.On("UpdateLastUsedAt", ctx, existingToken1.ID).Return(nil)
 		repo.On("CreateRefreshToken", ctx, userID, mock.AnythingOfType("string"), mock.AnythingOfType("time.Time"), &deviceInfo, &ipAddress, &tokenFamily).
 			Return(&models.RefreshToken{ID: uuid.New(), UserID: userID}, nil).Once()
-		repo.On("RevokeToken", ctx, existingToken1.ID).Return(nil)
+		repo.On("MarkTokenRotated", ctx, existingToken1.ID).Return(nil)
 
 		newToken1, _, err := service.ValidateAndRotateToken(ctx, token1, &deviceInfo, &ipAddress)
 		assert.NoError(t, err)
@@ -646,7 +746,7 @@ func TestValidateAndRotateToken_EdgeCases(t *testing.T) {
 		repo.On("UpdateLastUsedAt", ctx, existingToken2.ID).Return(nil)
 		repo.On("CreateRefreshToken", ctx, userID, mock.AnythingOfType("string"), mock.AnythingOfType("time.Time"), &deviceInfo, &ipAddress, &tokenFamily).
 			Return(&models.RefreshToken{ID: uuid.New(), UserID: userID}, nil).Once()
-		repo.On("RevokeToken", ctx, existingToken2.ID).Return(nil)
+		repo.On("MarkTokenRotated", ctx, existingToken2.ID).Return(nil)
 
 		newToken2, _, err := service.ValidateAndRotateToken(ctx, newToken1, &deviceInfo, &ipAddress)
 		assert.NoError(t, err)
@@ -669,9 +769,9 @@ func TestIsTokenReused_EdgeCases(t *testing.T) {
 	})
 
 	// This is the C3 scenario: an attacker replays a stolen token well after
-	// the victim legitimately rotated it. There is no grace-period cutoff -
-	// a revoked token is reuse for as long as its row is retained (up to its
-	// original expiry).
+	// the victim legitimately rotated it. Outside the retry window a revoked
+	// token is reuse for as long as its row is retained (up to its original
+	// expiry).
 	t.Run("revoked long ago is still reuse", func(t *testing.T) {
 		revokedAt := time.Now().UTC().Add(-10 * 24 * time.Hour)
 		token := &models.RefreshToken{RevokedAt: &revokedAt}

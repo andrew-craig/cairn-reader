@@ -14,6 +14,7 @@ Migrations are managed using [golang-migrate](https://github.com/golang-migrate/
 - `000006_create_password_reset_tokens_table` - Creates `password_reset_tokens` (never used)
 - `000007_add_revoked_at_to_refresh_tokens` - Adds `refresh_tokens.revoked_at` so revoked tokens are kept until expiry for reuse detection
 - `000008_drop_password_reset_tokens_table` - Drops `password_reset_tokens` (password reset was removed)
+- `000009_add_rotated_at_to_refresh_tokens` - Adds `refresh_tokens.rotated_at` so a refresh can be retried briefly after a lost reply
 
 Each migration has a matching `.down.sql`; `embed.go` embeds the files for the self-hosted binary.
 
@@ -91,6 +92,7 @@ Fields:
 - `ip_address` - IP address from which token was created
 - `token_family` - UUID for tracking token rotation chains
 - `revoked_at` - When the token was rotated away or logged out; NULL means active (migration 000007)
+- `rotated_at` - When a refresh replaced the token; NULL if it is active or was revoked by a logout or reuse detection (migration 000009)
 
 Indexes:
 - `idx_refresh_tokens_user_id` - Index on user_id for user token lookups

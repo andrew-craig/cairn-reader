@@ -33,6 +33,10 @@ const (
 
 	// DefaultRefreshTokenExpiry is the default lifetime for refresh tokens
 	DefaultRefreshTokenExpiry = config.DefaultRefreshTokenExpiry
+
+	// rotationRetryWindow is how long after being replaced a refresh token can
+	// still be exchanged, so a client that lost the reply can retry.
+	rotationRetryWindow = 60 * time.Second
 )
 
 // RefreshTokenService handles refresh token operations including generation,
@@ -148,8 +152,13 @@ func (s *RefreshTokenService) ValidateAndRotateToken(
 		return "", uuid.Nil, ErrTokenExpired
 	}
 
+	isRetry, err := s.isRotationRetry(ctx, tokenModel)
+	if err != nil {
+		return "", uuid.Nil, err
+	}
+
 	// Check for token reuse (compromise detection)
-	if s.isTokenReused(tokenModel) {
+	if s.isTokenReused(tokenModel) && !isRetry {
 		// SECURITY: Token reuse detected - possible token theft
 		// Revoke all tokens in this family immediately
 		if tokenModel.TokenFamily != nil {
@@ -192,8 +201,14 @@ func (s *RefreshTokenService) ValidateAndRotateToken(
 		return "", uuid.Nil, fmt.Errorf("failed to create new token: %w", err)
 	}
 
+	// On a retry the old token is already marked rotated. Leave rotated_at
+	// alone, so that repeated retries cannot extend the window.
+	if isRetry {
+		return newToken, tokenModel.UserID, nil
+	}
+
 	// Revoke the old token (completing the rotation)
-	err = s.repo.RevokeToken(ctx, tokenModel.ID)
+	err = s.repo.MarkTokenRotated(ctx, tokenModel.ID)
 	if err != nil {
 		// If we fail to revoke the old token, we should still succeed but log the error
 		// The old token will be cleaned up eventually
@@ -210,12 +225,30 @@ func (s *RefreshTokenService) ValidateAndRotateToken(
 // isTokenReused detects if a token has been used multiple times.
 // This is a key security feature to detect token theft: a token is only
 // revoked (not deleted) when it's rotated away or logged out, so a replay of
-// an already-revoked-but-not-yet-expired token is unambiguously reuse.
+// an already-revoked-but-not-yet-expired token is reuse, unless
+// isRotationRetry allows it.
 func (s *RefreshTokenService) isTokenReused(token *models.RefreshToken) bool {
 	return token.RevokedAt != nil
 }
 
-// RevokeToken revokes a single refresh token
+// isRotationRetry reports whether a revoked token may be exchanged again
+// because a refresh replaced it moments ago and the reply may have been lost.
+// It is refused once the sign-in has ended (logout, logout-all or reuse
+// detection), which leaves the family with no active token.
+func (s *RefreshTokenService) isRotationRetry(ctx context.Context, token *models.RefreshToken) (bool, error) {
+	if token.RotatedAt == nil || token.TokenFamily == nil || time.Since(*token.RotatedAt) >= rotationRetryWindow {
+		return false, nil
+	}
+
+	active, err := s.repo.TokenFamilyHasActiveToken(ctx, *token.TokenFamily)
+	if err != nil {
+		return false, fmt.Errorf("failed to check token family: %w", err)
+	}
+	return active, nil
+}
+
+// RevokeToken ends the sign-in a refresh token belongs to. It revokes the whole
+// family, because a retried refresh can leave more than one active token in it.
 func (s *RefreshTokenService) RevokeToken(ctx context.Context, token string) error {
 	hash := hashToken(token)
 
@@ -232,7 +265,11 @@ func (s *RefreshTokenService) RevokeToken(ctx context.Context, token string) err
 		return ErrRefreshTokenNotFound
 	}
 
-	err = s.repo.RevokeToken(ctx, tokenModel.ID)
+	if tokenModel.TokenFamily != nil {
+		err = s.repo.RevokeTokenFamily(ctx, *tokenModel.TokenFamily)
+	} else {
+		err = s.repo.RevokeToken(ctx, tokenModel.ID)
+	}
 	if err != nil {
 		return fmt.Errorf("failed to revoke token: %w", err)
 	}

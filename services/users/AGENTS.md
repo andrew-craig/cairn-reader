@@ -271,7 +271,8 @@ CREATE TABLE refresh_tokens (
     expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     last_used_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
-    revoked_at TIMESTAMP WITH TIME ZONE   -- Added in migration 000007. Set on rotation/logout; NULL = active. Row is kept until expiry so replay can be detected as reuse.
+    revoked_at TIMESTAMP WITH TIME ZONE,  -- Added in migration 000007. Set on rotation/logout; NULL = active. Row is kept until expiry so replay can be detected as reuse.
+    rotated_at TIMESTAMP WITH TIME ZONE   -- Added in migration 000009. Set (with revoked_at) only when a refresh replaced the token.
 );
 
 -- Indexes
@@ -317,7 +318,7 @@ Request/response schemas, status codes and examples live in [api/openapi.yaml](a
 | `POST /api/v1/auth/login` | none | Email/password login |
 | `POST /api/v1/auth/login/mobile` | none | Device ID login (rejected for hybrid accounts) |
 | `POST /api/v1/auth/refresh` | none | Rotate refresh token; returns new access + refresh token |
-| `POST /api/v1/auth/logout` | none | Revoke one refresh token |
+| `POST /api/v1/auth/logout` | none | Revoke the sign-in (token family) the refresh token belongs to |
 | `POST /api/v1/auth/logout-all` | Bearer | Revoke all of the user's refresh tokens |
 | `POST /api/v1/auth/resend-verification` | Bearer | Resend the email verification message |
 | `POST` / `GET /api/v1/auth/verify-email` | none | Verify email with a token (JSON body, or `?token=` for email links) |
@@ -380,15 +381,23 @@ the `/api/v1/user` route group in `router.go`), exactly like every other service
 1. Client sends refresh token to `/auth/refresh`
 2. Service validates token hash in database
 3. Service issues new access token AND new refresh token
-4. Old refresh token is marked revoked (`revoked_at` set; the row is retained
-   until its natural expiry, not deleted)
+4. Old refresh token is marked rotated (`revoked_at` and `rotated_at` set; the
+   row is retained until its natural expiry, not deleted)
 5. New refresh token returned to client
+
+**Retry after a lost reply**: a token replaced less than 60 seconds ago
+(`rotationRetryWindow`) can be exchanged again, and gets a new token in the same
+family. A retry does not extend the window. It is refused once the sign-in has
+ended (logout, logout-all or reuse detection), i.e. when the family has no active
+token. The replacement from the lost reply stays valid until it expires or the
+user logs out, since a client may have received it. Tradeoff: a stolen token
+replayed within the window is not flagged as theft.
 
 **Why Rotation?**
 - Limits window of exposure if refresh token is compromised
 - Enables detection of token theft: replaying an already-revoked token (any
-  token whose `revoked_at` is set) is treated as reuse and revokes the whole
-  token family, regardless of how long ago it was revoked
+  token whose `revoked_at` is set) outside the retry window above is treated as
+  reuse and revokes the whole token family
 - Follows OAuth 2.0 best practices
 
 **Metadata Tracking**:

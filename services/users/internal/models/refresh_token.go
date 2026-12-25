@@ -44,6 +44,10 @@ type RefreshToken struct {
 	// Nil means the token is still active. Revoked tokens are retained until
 	// expiry (rather than deleted) so a replay of them can be detected as reuse.
 	RevokedAt *time.Time `json:"revoked_at,omitempty" db:"revoked_at"`
+
+	// RotatedAt is when this token was replaced by a refresh. Nil means it is
+	// still active or was revoked some other way (logout, reuse detection).
+	RotatedAt *time.Time `json:"rotated_at,omitempty" db:"rotated_at"`
 }
 
 // IsExpired returns true if the refresh token has expired

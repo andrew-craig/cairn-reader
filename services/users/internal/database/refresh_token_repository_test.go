@@ -273,6 +273,43 @@ func TestRefreshTokenRepository_RevokeToken(t *testing.T) {
 	})
 }
 
+func TestRefreshTokenRepository_MarkTokenRotated(t *testing.T) {
+	db := setupTestDB(t)
+	defer db.Close()
+
+	userRepo := NewUserRepository(db)
+	tokenRepo := NewRefreshTokenRepository(db)
+	ctx := context.Background()
+
+	user, err := userRepo.CreateUser(ctx, "rotatetest@example.com", "hash")
+	require.NoError(t, err)
+	defer cleanupTestUser(t, db, user.ID)
+
+	family := uuid.New()
+	tokenHash := "rotate-me-" + uuid.New().String()
+	created, err := tokenRepo.CreateRefreshToken(ctx, user.ID, tokenHash, time.Now().UTC().Add(time.Hour), nil, nil, &family)
+	require.NoError(t, err)
+	assert.Nil(t, created.RotatedAt)
+
+	active, err := tokenRepo.TokenFamilyHasActiveToken(ctx, family)
+	require.NoError(t, err)
+	assert.True(t, active)
+
+	require.NoError(t, tokenRepo.MarkTokenRotated(ctx, created.ID))
+
+	retrieved, err := tokenRepo.GetRefreshTokenByHash(ctx, tokenHash)
+	require.NoError(t, err)
+	assert.NotNil(t, retrieved.RevokedAt)
+	assert.NotNil(t, retrieved.RotatedAt)
+
+	active, err = tokenRepo.TokenFamilyHasActiveToken(ctx, family)
+	require.NoError(t, err)
+	assert.False(t, active)
+
+	// Already revoked
+	assert.ErrorIs(t, tokenRepo.MarkTokenRotated(ctx, created.ID), apperrors.ErrTokenNotFound)
+}
+
 func TestRefreshTokenRepository_RevokeAllUserTokens(t *testing.T) {
 	db := setupTestDB(t)
 	defer db.Close()

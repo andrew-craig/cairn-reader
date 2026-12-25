@@ -609,6 +609,12 @@ func TestAuthService_RefreshAccessToken(t *testing.T) {
 		slog.SetDefault(logger)
 		defer slog.SetDefault(prevDefault)
 
+		// Move the rotation outside the 60-second retry window.
+		_, err = db.Pool.Exec(ctx,
+			"UPDATE refresh_tokens SET rotated_at = rotated_at - INTERVAL '61 seconds' WHERE user_id = $1 AND rotated_at IS NOT NULL",
+			registerResp.User.ID)
+		require.NoError(t, err)
+
 		// Attacker replays the token the victim already rotated away.
 		refreshResp2, err := service.RefreshAccessToken(ctx, oldRefreshToken, "", "")
 		assert.Error(t, err)
