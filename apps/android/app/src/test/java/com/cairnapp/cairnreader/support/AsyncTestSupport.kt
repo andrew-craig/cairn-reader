@@ -2,10 +2,15 @@ package com.cairnapp.cairnreader.support
 
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.newSingleThreadContext
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -46,4 +51,22 @@ suspend inline fun <reified E : Throwable> assertThrows(block: suspend () -> Any
 class MainDispatcherRule : TestWatcher() {
     override fun starting(description: Description) = Dispatchers.setMain(UnconfinedTestDispatcher())
     override fun finished(description: Description) = Dispatchers.resetMain()
+}
+
+/**
+ * Runs a test of a screen's model on one thread that is also `Dispatchers.Main`, in real time, as in
+ * the app: the model's own coroutines take turns with the test. Whatever [test] launched and left
+ * running is cancelled at the end.
+ */
+@OptIn(DelicateCoroutinesApi::class, ExperimentalCoroutinesApi::class)
+fun runOnMain(test: suspend CoroutineScope.() -> Unit) = newSingleThreadContext("main").use { main ->
+    Dispatchers.setMain(main)
+    try {
+        runBlocking(main) {
+            test()
+            coroutineContext.cancelChildren()
+        }
+    } finally {
+        Dispatchers.resetMain()
+    }
 }

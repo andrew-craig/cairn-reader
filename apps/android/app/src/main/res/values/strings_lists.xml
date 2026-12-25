@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive">Archive</string>
+    <string name="save_to_reads">Save to Reads</string>
+    <string name="pending_save">Waiting to save — will sync when online</string>
+    <string name="retry">Retry</string>
+    <string name="back">Back</string>
+
+    <string name="search">Search</string>
+    <string name="close_search">Close search</string>
+    <string name="clear_search">Clear search</string>
+    <string name="search_feed">Search your feed</string>
+    <string name="search_reads">Search your reads</string>
+    <string name="search_bookmarks">Search your bookmarks</string>
+    <string name="no_results">No results for “%s”</string>
+    <string name="no_results_description">Check the spelling or try a new search.</string>
+
+    <string name="feed_empty">Your Feed is empty</string>
+    <string name="feed_error">Couldn’t load your Feed</string>
+    <string name="reads_empty">No saved articles yet</string>
+    <string name="reads_error">Couldn’t load your reading list</string>
+    <string name="bookmarks_empty">No bookmarked articles yet</string>
+    <string name="bookmarks_error">Couldn’t load your bookmarks</string>
+    <string name="list_error_description">Check your connection and try again.</string>
+</resources>

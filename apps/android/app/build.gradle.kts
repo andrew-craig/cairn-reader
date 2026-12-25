@@ -91,6 +91,8 @@ dependencies {
     // SQLite is packaged: Android 10's own has no UPSERT, and the system's cursors limit a row to 2 MB.
     implementation(libs.androidx.sqlite.bundled)
     implementation(libs.androidx.webkit)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
     implementation(libs.compose.material3)
     implementation(libs.compose.material3.adaptive.navigation.suite)
     implementation(libs.compose.ui)

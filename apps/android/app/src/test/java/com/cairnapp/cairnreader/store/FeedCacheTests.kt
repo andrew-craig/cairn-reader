@@ -6,6 +6,7 @@ import com.cairnapp.cairnreader.models.ContentList
 import com.cairnapp.cairnreader.support.date
 import com.cairnapp.cairnreader.support.temporaryCache
 import com.cairnapp.cairnreader.support.temporaryFile
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -44,5 +45,18 @@ class FeedCacheTests {
         cache.save(listOf(article))
         cache.clear()
         assertTrue(cache.load().isEmpty())
+    }
+
+    @Test
+    fun aLoadDuringASaveDoesNotLoseIt() = runTest {
+        val cache = temporaryCache()
+        cache.save(emptyList())
+        repeat(200) {
+            val page = listOf(article.copy(title = "$it"))
+            val loading = launch { cache.load() }
+            cache.save(page)
+            loading.join()
+            assertEquals(page, cache.load())
+        }
     }
 }
