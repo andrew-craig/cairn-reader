@@ -3,6 +3,9 @@ package com.cairnapp.cairnreader.features.reader
 import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.room.useWriterConnection
+import com.cairnapp.cairnreader.app.CairnColors
+import com.cairnapp.cairnreader.app.DarkColors
+import com.cairnapp.cairnreader.app.LightColors
 import com.cairnapp.cairnreader.models.Article
 import com.cairnapp.cairnreader.models.ContentList
 import com.cairnapp.cairnreader.models.relativeDayLabel
@@ -568,8 +571,8 @@ class ReaderModelTests {
 class ReaderTemplateTests {
     private val now = date(1_700_000_000)
 
-    private fun html(article: Article, baseSize: Float = 16f) =
-        ReaderTemplate.html(context.assets, article, baseSize, now)
+    private fun html(article: Article, baseSize: Float = 16f, colors: CairnColors = LightColors) =
+        ReaderTemplate.html(context.assets, article, baseSize, colors, now)
 
     @Test
     fun theBylineShowsThePublishedDateNotTheDateAdded() {
@@ -605,10 +608,10 @@ class ReaderTemplateTests {
     }
 
     @Test
-    fun thePageHasTheColoursOfBothThemes() {
-        val html = html(storedArticle("a1"))
-        assertTrue(":root { --base-size: 16.0px; --text: #17100DFF;" in html)
-        assertTrue("(prefers-color-scheme: dark) { :root { --text: #EAE1DBFF;" in html)
+    fun thePageHasTheThemesColours() {
+        val article = storedArticle("a1")
+        assertTrue(":root { --base-size: 16.0px; --text: #17100DFF;" in html(article))
+        assertTrue(":root { --base-size: 16.0px; --text: #EAE1DBFF;" in html(article, colors = DarkColors))
     }
 
     @Test

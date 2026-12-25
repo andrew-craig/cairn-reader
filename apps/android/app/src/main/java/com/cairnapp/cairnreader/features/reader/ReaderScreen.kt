@@ -69,7 +69,9 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cairnapp.cairnreader.R
+import com.cairnapp.cairnreader.app.CairnTheme
 import com.cairnapp.cairnreader.app.UserSession
+import com.cairnapp.cairnreader.features.articlelist.ArticleRow
 import com.cairnapp.cairnreader.features.articlelist.EmptyState
 import com.cairnapp.cairnreader.features.reportissue.ReportIssueSheet
 import com.cairnapp.cairnreader.models.Article
@@ -151,7 +153,7 @@ private fun ReaderScreen(
         topBar = {
             TopAppBar(
                 title = {},
-                navigationIcon = { BarButton(R.string.reader_back, R.drawable.ic_arrow_back, onBack) },
+                navigationIcon = { BarButton(R.string.back, R.drawable.ic_arrow_back, onBack) },
                 actions = {
                     if (showsNext) {
                         BarButton(R.string.reader_next, R.drawable.ic_arrow_down, onNext, enabled = hasNext)
@@ -162,9 +164,9 @@ private fun ReaderScreen(
                         BarButton(R.string.reader_favorite, R.drawable.ic_bookmark, { run { toggleFavorite() } })
                     }
                     if (model.article.list == ContentList.FEED) {
-                        BarButton(R.string.reader_save_to_reads, R.drawable.ic_read, { run { saveToReads() } })
+                        BarButton(R.string.save_to_reads, R.drawable.ic_read, { run { saveToReads() } })
                     } else {
-                        BarButton(R.string.reader_archive, R.drawable.ic_archive, { run { archive() } })
+                        BarButton(R.string.archive, R.drawable.ic_archive, { run { archive() } })
                     }
                     val url = ReaderTemplate.webURL(model.article.url)
                     if (url != null) {
@@ -275,12 +277,12 @@ private fun LinkSheet(url: Uri, onSave: () -> Unit, onOpen: () -> Unit, onCopy: 
     val scope = rememberCoroutineScope()
     ModalBottomSheet(onDismiss, sheetState = state) {
         Text(
-            ReaderTemplate.domain(url.toString()) ?: url.toString(),
+            ArticleRow.domain(url.toString()) ?: url.toString(),
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
             style = MaterialTheme.typography.titleMedium,
         )
         for ((label, action) in listOf(
-            R.string.reader_save_to_reads to onSave,
+            R.string.save_to_reads to onSave,
             R.string.reader_open to onOpen,
             R.string.reader_copy_link to onCopy,
         )) {
@@ -300,7 +302,8 @@ private fun LinkSheet(url: Uri, onSave: () -> Unit, onOpen: () -> Unit, onCopy: 
 private fun articleHTML(article: Article): String {
     val assets = LocalResources.current.assets
     val baseSize = with(LocalDensity.current) { 16.sp.toDp().value }
-    return remember(article, baseSize, assets) { ReaderTemplate.html(assets, article, baseSize) }
+    val colors = CairnTheme.colors
+    return remember(article, baseSize, colors, assets) { ReaderTemplate.html(assets, article, baseSize, colors) }
 }
 
 /** Opens a web link in a Custom Tab; [onFailure] when the device has no browser. */

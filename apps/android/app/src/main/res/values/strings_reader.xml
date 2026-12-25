@@ -1,11 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="reader_back">Back</string>
     <string name="reader_next">Next Article</string>
     <string name="reader_favorite">Favorite</string>
     <string name="reader_unfavorite">Remove from Favorites</string>
-    <string name="reader_save_to_reads">Save to Reads</string>
-    <string name="reader_archive">Archive</string>
     <string name="reader_share">Share</string>
     <string name="reader_more">More</string>
     <string name="reader_open">Open in Browser</string>

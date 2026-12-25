@@ -6,8 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.net.toUri
 import com.cairnapp.cairnreader.app.CairnColors
-import com.cairnapp.cairnreader.app.DarkColors
-import com.cairnapp.cairnreader.app.LightColors
+import com.cairnapp.cairnreader.features.articlelist.ArticleRow
 import com.cairnapp.cairnreader.models.Article
 import com.cairnapp.cairnreader.models.relativeDayLabel
 import kotlin.time.Clock
@@ -15,17 +14,20 @@ import kotlin.time.Instant
 
 /**
  * The reader's page: the iOS app's `reader.html` and `reader.css` with the article's header and
- * `cleaned_html` filled in. The colour tokens are written as CSS variables (light, and dark under
- * `prefers-color-scheme`), so the page has no colour of its own; the base size is the body text at
- * the user's font size.
+ * `cleaned_html` filled in. The theme's colour tokens are written as CSS variables, so the page has
+ * no colour of its own; the base size is the body text at the user's font size. Unlike iOS, only the
+ * current theme is written: a WebView on Android 10 to 12 never matches `prefers-color-scheme: dark`.
  */
 object ReaderTemplate {
     /** The page for [article]. [baseSize] is the body text size in CSS pixels (dp). */
-    fun html(assets: AssetManager, article: Article, baseSize: Float, now: Instant = Clock.System.now()): String {
-        val variables = """
-            :root { --base-size: ${baseSize}px; ${colorVariables(LightColors)} }
-            @media (prefers-color-scheme: dark) { :root { ${colorVariables(DarkColors)} } }
-        """.trimIndent()
+    fun html(
+        assets: AssetManager,
+        article: Article,
+        baseSize: Float,
+        colors: CairnColors,
+        now: Instant = Clock.System.now(),
+    ): String {
+        val variables = ":root { --base-size: ${baseSize}px; ${colorVariables(colors)} }"
         val title = escape(article.title)
         val body = article.content ?: article.description?.let { "<p>${escape(it)}</p>" } ?: ""
         return assets.open("reader.html").bufferedReader().use { it.readText() }
@@ -44,7 +46,7 @@ object ReaderTemplate {
      */
     fun byline(article: Article, now: Instant = Clock.System.now()): String {
         val source = article.author?.takeIf { it.isNotEmpty() }
-            ?: if (article.url.startsWith("email://")) "Email" else domain(article.url)
+            ?: if (article.url.startsWith("email://")) "Email" else ArticleRow.domain(article.url)
         val date = article.publishedDate?.relativeDayLabel(now)
         val readingTime = article.readingTime?.let { "$it min read" }
         return listOfNotNull(source, date, readingTime).joinToString(" | ")
@@ -53,9 +55,6 @@ object ReaderTemplate {
     /** [string] as an http(s) URL, else null. */
     fun webURL(string: String): Uri? =
         string.toUri().takeIf { (it.scheme == "https" || it.scheme == "http") && !it.host.isNullOrEmpty() }
-
-    /** The URL's host without a leading "www."; null when it has none. */
-    fun domain(url: String): String? = url.toUri().host?.takeIf { it.isNotEmpty() }?.removePrefix("www.")
 
     /** The tokens the stylesheet uses, by CSS variable name. */
     private fun colorVariables(colors: CairnColors): String = listOf(

@@ -15,4 +15,7 @@
     <string name="add_link">Add Link</string>
     <string name="report_issue">Report an issue</string>
     <string name="wordmark">Cairn</string>
+    <string name="back">Back</string>
+    <string name="archive">Archive</string>
+    <string name="save_to_reads">Save to Reads</string>
 </resources>

@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="archive">Archive</string>
-    <string name="save_to_reads">Save to Reads</string>
     <string name="pending_save">Waiting to save — will sync when online</string>
     <string name="retry">Retry</string>
-    <string name="back">Back</string>
 
     <string name="search">Search</string>
     <string name="close_search">Close search</string>
