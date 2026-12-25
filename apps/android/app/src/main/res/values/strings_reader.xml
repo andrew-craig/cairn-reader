@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_next">Next Article</string>
+    <string name="reader_favorite">Favorite</string>
+    <string name="reader_unfavorite">Remove from Favorites</string>
+    <string name="reader_share">Share</string>
+    <string name="reader_more">More</string>
+    <string name="reader_open">Open in Browser</string>
+    <string name="reader_copy_link">Copy Link</string>
+    <string name="reader_open_address">Open</string>
+    <string name="reader_copy_address">Copy</string>
+    <string name="reader_report">Report an issue with the article</string>
+    <string name="reader_unavailable_offline">Not available offline</string>
+    <string name="reader_link_copied">Link copied</string>
+    <string name="reader_no_browser">No app can open this link</string>
+
+    <string name="report_details">Details (optional)</string>
+    <string name="report_cancel">Cancel</string>
+    <string name="report_send">Send</string>
+    <string name="report_sent">Report sent</string>
+</resources>

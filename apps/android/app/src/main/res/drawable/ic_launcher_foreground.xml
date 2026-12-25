@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Cairn logo (apps/mobile/assets/Logo.svg), sized to the adaptive icon's 66dp safe circle. Also the
+     themed icon and the splash screen icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1480"
+    android:viewportHeight="1480">
+    <group
+        android:translateX="241.5"
+        android:translateY="217.5">
+        <path
+            android:fillColor="@color/brand"
+            android:pathData="M199.541 711.353C197.713 707.106 200.789 702 205.412 702L795 702V814L205.649 814C200.974 814 197.882 808.765 199.762 804.485C204.127 794.55 209.913 777.756 209.913 758.556C209.913 739.029 203.928 721.545 199.541 711.353Z" />
+        <path
+            android:fillColor="@color/brand"
+            android:pathData="M745,758a50,56 0 1,0 100,0a50,56 0 1,0 -100,0Z" />
+        <path
+            android:fillColor="@color/brand"
+            android:pathData="M683,601a50,56 0 1,0 100,0a50,56 0 1,0 -100,0Z" />
+        <path
+            android:fillColor="@color/brand"
+            android:pathData="M266.33 553.683C264.917 549.556 267.951 545 272.313 545H733V657H272.488C268.082 657 265.029 652.351 266.485 648.192C269.928 638.359 274.682 621.22 274.682 601.556C274.682 581.594 269.783 563.768 266.33 553.683Z" />
+        <path
+            android:fillColor="@color/brand"
+            android:pathData="M798.097 490.988C799.712 495.179 796.654 500 792.162 500H269V388H791.958C796.497 388 799.572 392.934 797.909 397.158C794.018 407.045 788.752 424.012 788.752 443.444C788.752 463.191 794.189 480.848 798.097 490.988Z" />
+        <path
+            android:fillColor="@color/brand"
+            android:pathData="M219,444a50,56 0 1,0 100,0a50,56 0 1,0 -100,0Z" />
+        <path
+            android:fillColor="@color/brand"
+            android:pathData="M652.442 335.539C653.164 339.36 650.252 343 646.364 343H402V231H646.282C650.196 231 653.119 234.689 652.375 238.531C650.519 248.111 647.736 265.9 647.736 286.444C647.736 307.24 650.587 325.717 652.442 335.539Z" />
+        <path
+            android:fillColor="@color/brand"
+            android:pathData="M352,287a50,56 0 1,0 100,0a50,56 0 1,0 -100,0Z" />
+    </group>
+</vector>

@@ -511,7 +511,7 @@ Password complexity (required) and the auth rate limit (10 requests per minute p
 
 ### Client Configuration
 
-The web app reads `VITE_API_URL` (build-time, optional) to pick the backend; it defaults to the page origin. See [apps/web/CLAUDE.md](../apps/web/CLAUDE.md). The Android (Expo) app reads no `EXPO_PUBLIC_*` variables, and the iOS app reads no build-time configuration; both take the server URL at runtime from the login screen.
+The web app reads `VITE_API_URL` (build-time, optional) to pick the backend; it defaults to the page origin. See [apps/web/CLAUDE.md](../apps/web/CLAUDE.md). The iOS and Android apps read no build-time configuration and take the server URL at runtime from the login screen.
 
 ---
 

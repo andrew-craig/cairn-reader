@@ -1,12 +1,14 @@
 # CLAUDE.md - Android App (Expo)
 
+> **Status:** the previous Android client, being replaced by the native app in [`apps/android`](/apps/android/CLAUDE.md). It gets no new features and is removed at the cutover, after QA of the native app on physical devices.
+
 This file provides guidance to Claude Code when working with the Cairn Android app (`apps/mobile`).
 
 ## Service Overview
 
 The Cairn mobile app is a React Native application built with Expo that provides a read-it-later experience on **Android** (`npm run web` also works for development). It talks to the Cairn backend (User and Read services) through a single server origin.
 
-iOS is not built from here: it ships from the native Swift app in [`apps/ios`](/apps/ios/CLAUDE.md). A user-facing mobile change therefore needs a matching change there; say in each task which platforms it covers. There is no committed `android/` project or Android release workflow yet.
+iOS is not built from here: it ships from the native Swift app in [`apps/ios`](/apps/ios/CLAUDE.md). User-facing mobile changes go into `apps/ios` and `apps/android`, not here. There is no committed `android/` project or Android release workflow yet.
 
 **Key Features:**
 - Device ID or email/password authentication (JWT, tokens in AsyncStorage)

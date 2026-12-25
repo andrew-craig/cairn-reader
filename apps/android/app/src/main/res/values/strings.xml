@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cairn Reader</string>
+    <string name="offline">You’re offline</string>
+
+    <string name="feed">Feed</string>
+    <string name="reads">Reads</string>
+    <string name="you">You</string>
+    <string name="bookmarks">Bookmarks</string>
+    <string name="rss">RSS</string>
+    <string name="social">Social</string>
+    <string name="newsletters">Newsletters</string>
+    <string name="account">Account</string>
+    <string name="about">About</string>
+    <string name="add_link">Add Link</string>
+    <string name="report_issue">Report an issue</string>
+    <string name="wordmark">Cairn</string>
+    <string name="back">Back</string>
+    <string name="archive">Archive</string>
+    <string name="save_to_reads">Save to Reads</string>
+</resources>

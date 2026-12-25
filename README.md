@@ -1,12 +1,13 @@
 # Cairn
 
-A modern read-it-later application with a native iOS app, a React Native Android app, a React web app and Go-based backend services for content ingestion, storage, and user management.
+A modern read-it-later application with native iOS and Android apps, a React web app and Go-based backend services for content ingestion, storage, and user management.
 
 ## Overview
 
 Cairn is a monorepo containing:
 - **iOS App**: native Swift/SwiftUI application (`apps/ios`)
-- **Android App**: React Native (Expo) application (`apps/mobile`, Android only)
+- **Android App**: native Kotlin/Jetpack Compose application (`apps/android`), not released yet
+- **React Native App**: the previous Android client (`apps/mobile`, Expo), kept until the native app replaces it
 - **Web App**: React/Vite browser client with the same Feed, Reads and You structure
 - **KOReader Plugin**: Lua plugin for reading articles offline on e-readers, see [apps/koreader/README.md](apps/koreader/README.md)
 - **Backend Services**: Go microservices for content management and ingestion
@@ -35,12 +36,8 @@ Cairn is a monorepo containing:
 ## Tech Stack
 
 ### Android App
-- **Framework**: React Native with Expo
-- **Navigation**: React Navigation (Stack & Bottom Tabs)
-- **Language**: TypeScript
-- **Storage**: AsyncStorage and SQLite (`expo-sqlite`)
-- **UI**: React Native core components
-- **Icons**: Expo Vector Icons (Ionicons)
+- **Language**: Kotlin, Jetpack Compose with Material 3 (Android 10 minimum)
+- **Storage**: SQLite through Room
 
 ### iOS App
 - **Language**: Swift 6, SwiftUI (iOS 26 minimum)
@@ -59,10 +56,11 @@ Cairn is a monorepo containing:
 cairn/
 ├── apps/
 │   ├── ios/                 # Native Swift/SwiftUI iOS app
-│   ├── mobile/              # React Native (Expo) Android app
+│   ├── android/             # Native Kotlin/Compose Android app
+│   ├── mobile/              # Previous Android app (React Native, Expo)
 │   ├── web/                 # React (Vite) web app
 │   ├── koreader/            # KOReader plugin (Lua) for e-readers
-│   └── shared/              # @cairn/shared: API config layer and types used by Android and web
+│   └── shared/              # @cairn/shared: API config layer and types used by mobile and web
 │
 ├── services/
 │   ├── read/                # Read Service (Go module with several binaries)
@@ -141,6 +139,17 @@ The native app lives in `apps/ios` and is built with Xcode (open `apps/ios/Cairn
 
 ### Android App Development
 
+The native app lives in `apps/android` and is built with Gradle (JDK 21 and the Android SDK):
+
+```bash
+cd apps/android
+./gradlew assembleDebug testDebugUnitTest
+```
+
+See [apps/android/CLAUDE.md](apps/android/CLAUDE.md) for layout, build and test instructions.
+
+### React Native App Development
+
 1. Navigate to the mobile app directory:
 
 ```bash
@@ -211,9 +220,9 @@ Features:
 
 See the [User Service README](services/users/README.md) for detailed documentation.
 
-## Android App Screens
+## App Screens
 
-The native iOS app has the same Feed, Reads and You structure (`apps/ios/CairnReader/Features`). In the Android app, navigation lives in `apps/mobile/src/navigation`: a root stack (`RootNavigator`) wrapping a bottom tab navigator (`TabNavigator`) with three tabs, **Feed | Reads | You**. Screens are in `apps/mobile/src/screens`.
+The native apps have one folder per screen, in `apps/ios/CairnReader/Features` and `apps/android/app/src/main/java/com/cairnapp/cairnreader/features`. The rest of this section names the React Native app's screens; the structure is the same. Its navigation lives in `apps/mobile/src/navigation`: a root stack (`RootNavigator`) wrapping a bottom tab navigator (`TabNavigator`) with three tabs, **Feed | Reads | You**. Screens are in `apps/mobile/src/screens`.
 
 ### Tabs
 - **Feed** (`FeedScreen`): skim list of items from sources routed to Feed. Online-only; non-favorited items expire after 30 days.
@@ -230,11 +239,11 @@ The native iOS app has the same Feed, Reads and You structure (`apps/ios/CairnRe
 
 ## Data Model
 
-The `Article` type, along with the auth and Read service API types, is shared by the Android and web clients and defined in `apps/shared/src/types` (`article.ts`, `auth.ts`, `read.ts`, exported from `@cairn/shared`).
+The `Article` type, along with the auth and Read service API types, is shared by the React Native and web clients and defined in `apps/shared/src/types` (`article.ts`, `auth.ts`, `read.ts`, exported from `@cairn/shared`).
 
 ## Theme
 
-The apps support both light and dark modes, automatically following the system preference. Colors come from one source, `design/tokens/colors.json`, see [design/tokens/README.md](design/tokens/README.md). The Android app's theme is in `apps/mobile/src/constants/theme.ts`.
+The apps support both light and dark modes, automatically following the system preference. Colors come from one source, `design/tokens/colors.json`, see [design/tokens/README.md](design/tokens/README.md). The Android app's theme is in `Theme.kt` (`apps/android`, package `app`) and the React Native app's in `apps/mobile/src/constants/theme.ts`.
 
 ## Architecture
 
@@ -255,7 +264,7 @@ npm run dev          # Vite dev server
 npm test             # Vitest
 ```
 
-### Android App Development
+### React Native App Development
 
 #### Type Checking
 

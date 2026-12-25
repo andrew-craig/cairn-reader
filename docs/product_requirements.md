@@ -218,7 +218,7 @@ The following features are **not** included in the initial release:
 
 ### Mobile App
 - iOS (native Swift/SwiftUI, `apps/ios`)
-- Android (React Native/Expo, `apps/mobile`)
+- Android (native Kotlin/Compose, `apps/android`; not released yet, replaces the React Native app in `apps/mobile`)
 - Responsive to various screen sizes
 - Works on tablets and phones
 
@@ -227,7 +227,7 @@ The following features are **not** included in the initial release:
 
 ### Authentication
 - Email/password signup
-- Mobile device authentication (device ID; iOS sends `identifierForVendor`, Android the Expo installation ID, both in the `expo_device_id` field)
+- Mobile device authentication (device ID; iOS sends `identifierForVendor`, Android the `ANDROID_ID`, both in the `expo_device_id` field)
 - Secure token-based authentication (JWT)
 - Account upgrade from device-only to email/password
 

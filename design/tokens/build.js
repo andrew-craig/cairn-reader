@@ -49,6 +49,53 @@ export const Colors = ${JSON.stringify(byMode(dictionary), null, 2).replace(/"(\
 `,
 });
 
+// '#RRGGBB' or '#RRGGBBAA' to Android's '#[AA]RRGGBB'.
+const argb = (hex) => (hex.length === 9 ? `#${hex.slice(7)}${hex.slice(1, 7)}` : hex);
+const composeColor = (hex) => `Color(0x${argb(hex).slice(1).padStart(8, 'F')})`;
+
+StyleDictionary.registerFormat({
+  name: 'compose/color-schemes',
+  format: ({ dictionary }) => {
+    const modes = byMode(dictionary);
+    const set = (mode) =>
+      `val ${mode[0].toUpperCase()}${mode.slice(1)}Colors = CairnColors(
+${Object.entries(modes[mode])
+  .map(([name, value]) => `    ${name} = ${composeColor(value)},`)
+  .join('\n')}
+)
+`;
+    return `// ${HEADER}
+package com.cairnapp.cairnreader.app
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
+
+@Immutable
+data class CairnColors(
+${Object.keys(modes.light)
+  .map((name) => `    val ${name}: Color,`)
+  .join('\n')}
+)
+
+${MODES.map(set).join('\n')}`;
+  },
+});
+
+// Only the colors that Android's XML needs before Compose draws: window, splash screen and launcher icon.
+const XML_TOKENS = ['background', 'brand'];
+StyleDictionary.registerFormat({
+  name: 'android/xml-colors',
+  format: ({ dictionary, file }) => {
+    const colors = byMode(dictionary)[file.options.mode];
+    return `<?xml version="1.0" encoding="utf-8"?>
+<!-- ${HEADER} -->
+<resources>
+${XML_TOKENS.map((name) => `    <color name="${name}">${argb(colors[name])}</color>`).join('\n')}
+</resources>
+`;
+  },
+});
+
 // Xcode's asset-catalog JSON: two-space indent and " : " separators.
 const xcodeJSON = (value) => `${JSON.stringify(value, null, 2).replace(/": /g, '" : ')}\n`;
 const XCODE_INFO = { author: 'xcode', version: 1 };
@@ -106,6 +153,14 @@ const sd = new StyleDictionary({
     mobile: {
       buildPath: new URL('../../apps/mobile/src/constants/', import.meta.url).pathname,
       files: [{ destination: 'colors.ts', format: 'typescript/color-schemes' }],
+    },
+    android: {
+      buildPath: new URL('../../apps/android/app/src/main/', import.meta.url).pathname,
+      files: [
+        { destination: 'java/com/cairnapp/cairnreader/app/Colors.kt', format: 'compose/color-schemes' },
+        { destination: 'res/values/colors.xml', format: 'android/xml-colors', options: { mode: 'light' } },
+        { destination: 'res/values-night/colors.xml', format: 'android/xml-colors', options: { mode: 'dark' } },
+      ],
     },
     ios: {
       buildPath: new URL('../../apps/ios/CairnReader/Resources/Colors.xcassets', import.meta.url).pathname,

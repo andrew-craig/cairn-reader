@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="save">Save</string>
+    <string name="email">Email</string>
+    <string name="password">Password</string>
+    <string name="show_password">Show password</string>
+    <string name="hide_password">Hide password</string>
+
+    <!-- Login -->
+    <string name="tagline">Read and discover\nwhat you love</string>
+    <string name="continue_with_device">Continue with this device</string>
+    <string name="sign_in">Sign in</string>
+    <string name="create_account">Create account</string>
+    <string name="powered_by">Powered by</string>
+    <string name="powered_by_name" translatable="false">cairnreader.app</string>
+    <string name="choose_server">Choose the server</string>
+    <string name="server">Server</string>
+    <string name="server_placeholder" translatable="false">https://your-server.example.com</string>
+    <string name="server_note">Point the app at a self-hosted Cairn server. Leave empty for the default.</string>
+    <string name="server_reset">Reset to default</string>
+    <string name="server_default">Default: %1$s</string>
+    <string name="local_network_refused">Cairn can’t reach your server until you allow “Nearby devices” for it in the system settings.</string>
+
+    <!-- You -->
+    <string name="anonymous_user">Anonymous user</string>
+
+    <!-- Account -->
+    <string name="anonymous">Anonymous</string>
+    <string name="save_account">Save account</string>
+    <string name="change_password">Change password</string>
+    <string name="current_password">Current password</string>
+    <string name="new_password">New password</string>
+    <string name="confirm_new_password">Confirm new password</string>
+    <string name="log_out">Log out</string>
+    <string name="log_out_question">Log out?</string>
+
+    <!-- About -->
+    <string name="app_version">App version</string>
+    <string name="server_version">Server version</string>
+    <string name="loading">Loading…</string>
+
+    <!-- Subscriptions -->
+    <string name="add_feed">Add feed</string>
+    <string name="add_account">Add account</string>
+    <string name="add_newsletter">Add newsletter</string>
+    <string name="no_rss_feeds">No RSS feeds yet</string>
+    <string name="no_social_accounts">No social accounts yet</string>
+    <string name="no_newsletters">No newsletters yet</string>
+    <string name="routing_note">Choose where each source’s new items land. This applies to new items only; items already delivered stay where they are.</string>
+    <!-- For TalkBack: source, then Feed or Reads. -->
+    <string name="routing_description">%1$s: new items go to %2$s</string>
+    <string name="unsubscribe">Unsubscribe</string>
+    <string name="unsubscribe_message">Stop receiving new articles from “%1$s”? Articles already in your reading list will be kept.</string>
+    <string name="newsletter_address_title">Send or forward emails to</string>
+    <string name="newsletter_address_note">New subscriptions will be automatically added to your reading list.</string>
+    <string name="copy_address">Copy address</string>
+    <string name="copied">Copied</string>
+
+    <!-- Add link -->
+    <string name="add_feed_title">Add Feed</string>
+    <string name="add_link_label">Add link or @handle</string>
+    <string name="add_feed_label">Feed, website or @handle</string>
+    <string name="paste">Paste</string>
+    <string name="add_link_offline">You’re offline. Adding a link needs a connection.</string>
+    <string name="destination_question">Where should new items go?</string>
+    <string name="destination_note">Feed: Skim in an endless scroll. Items are deleted after 30 days unless you favorite them.\nReads: Read or triage each item. Items are kept and available offline.\nYou can change this later on the RSS page.</string>
+    <string name="find_feed">Find feed</string>
+    <string name="multiple_feeds">Multiple feeds found</string>
+    <string name="select_feed">Select a feed to use:</string>
+</resources>
