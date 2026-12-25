@@ -3,6 +3,7 @@
 - **Status**: Accepted
 - **Date**: 2026-06-09
 - **Update (2026-10-15)**: The Explore service and tab were removed (#425). Where this record names `explore`, read it as historical; the notes inline show the current state. The decisions themselves stand.
+- **Update (2026-12-25)**: The React Native app (`apps/mobile`) was removed; the mobile clients are native (`apps/ios`, `apps/android`) and `apps/shared` is used only by the web app. Where this record names `apps/mobile`, read it as historical.
 - **Context**: Epic "Desktop web app". See
   [`docs/detailed_requirements/web_app_requirements.md`](../detailed_requirements/web_app_requirements.md).
 

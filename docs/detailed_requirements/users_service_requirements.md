@@ -14,15 +14,15 @@ The Cairn User Service is responsible for managing users access to the service, 
 * JWT access token issuance and management
 * Refresh token issuance, validation, and revocation
 * User profile data storage and retrieval
-* Mobile device authentication via Expo Identification Key
+* Mobile device authentication via device ID
 * Account upgrade from device-only to email/password authentication
 
 ## Core Endpoints
 Authentication
 * POST /api/v1/auth/register - Create new user account with email/password, return access and refresh tokens
-* POST /api/v1/auth/register/mobile - Create new mobile-only account using Expo device ID, return access and refresh tokens
+* POST /api/v1/auth/register/mobile - Create new mobile-only account using device ID, return access and refresh tokens
 * POST /api/v1/auth/login - Validate credentials, return access and refresh tokens
-* POST /api/v1/auth/login/mobile - Authenticate using Expo device ID, return access and refresh tokens
+* POST /api/v1/auth/login/mobile - Authenticate using device ID, return access and refresh tokens
 * POST /api/v1/auth/refresh - Exchange valid refresh token for new access token
 * POST /api/v1/auth/logout - Revoke specific refresh token
 * POST /api/v1/auth/logout-all - Revoke all refresh tokens for a user
@@ -50,7 +50,7 @@ Access Token (JWT)
 Refresh Token
 * Type: Opaque UUID or cryptographically random string
 * Lifetime: 30 days (configurable)
-* Storage: Database (hashed). Returned in the JSON response body (bearer tokens only, no cookies); the client persists it (AsyncStorage on mobile, `localStorage` on web, per [web-app-adr](../decisions/web-app-adr.md))
+* Storage: Database (hashed). Returned in the JSON response body (bearer tokens only, no cookies); the client persists it (Keychain on iOS, a Keystore-encrypted file on Android, `localStorage` on web, per [web-app-adr](../decisions/web-app-adr.md))
 * Rotation: Issue new refresh token on each use, invalidate old token
 * Metadata: user_id, device_info, ip_address, created_at, last_used_at, expires_at
 
@@ -95,8 +95,8 @@ Transport Security
 ## Mobile User Support
 Device-Based Authentication
 * Mobile users can register without providing email or password
-* Authentication uses a per-installation device ID: the Expo Application Installation ID (from expo-application) on Android, `identifierForVendor` on iOS
-* Expo device ID stored securely and treated as a credential
+* Authentication uses a per-installation device ID: `ANDROID_ID` on Android, `identifierForVendor` on iOS
+* Device ID stored securely and treated as a credential
 * Device ID must be unique per installation
 * Mobile-only users receive full access to service features
 
@@ -111,7 +111,7 @@ Account Upgrade Flow
 * Existing refresh tokens remain valid after upgrade but new logins require email/password
 
 Security Considerations
-* Expo device ID treated as equivalent to password credential
+* Device ID treated as equivalent to password credential
 * Device ID must be transmitted securely (HTTPS only)
 * Loss of device ID (app reinstall) requires new account creation
 * Consider device ID rotation/refresh mechanism for enhanced security

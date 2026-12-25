@@ -9,7 +9,7 @@ import { AuthService } from './auth';
 
 // The shared auth layer is framework-agnostic: persistence arrives through an
 // injected StorageAdapter, so these tests run in plain Node against an
-// in-memory map rather than AsyncStorage or localStorage.
+// in-memory map rather than localStorage.
 function inMemoryStorage(): StorageAdapter {
   const map = new Map<string, string>();
   return {
@@ -76,11 +76,8 @@ async function withValidToken() {
   });
 }
 
-// Previously mobile-only: a failed refresh may only clear
-// tokens when the server actually rejected the credential. Before the move to @cairn/shared the
-// web copy of this state machine cleared tokens on *any* refresh error, so a
-// merely-offline browser was logged out; consolidating onto this implementation
-// gives web the mobile semantics.
+// A failed refresh may only clear tokens when the server actually rejected the
+// credential, so a merely-offline browser is not logged out.
 describe('token refresh: rejected vs unreachable', () => {
   it('keeps tokens and throws NetworkError when the request cannot reach the server', async () => {
     await withValidToken();
@@ -227,12 +224,10 @@ describe('ensureValidToken', () => {
 });
 
 describe('fetchWithAuth', () => {
-  it('throws the load-bearing session-expired message, without a request, when there is no session', async () => {
+  it('throws the session-expired message, without a request, when there is no session', async () => {
     const fetchMock = vi.fn();
     global.fetch = fetchMock;
 
-    // Verbatim text: mobile's utils/retry.ts decides retryability by substring-
-    // matching this message, so rephrasing it makes a dead session retryable.
     await expect(AuthService.fetchWithAuth('https://api.test/x')).rejects.toThrow(
       'Session expired. Please log in again.',
     );

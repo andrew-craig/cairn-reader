@@ -28,7 +28,7 @@ Run from the repo root with `-w @cairn/web` (npm workspace), or from `apps/web`:
 
 - `src/App.tsx` (router, `RequireAuth`), `src/main.tsx` (wires storage and default server URL into `@cairn/shared`)
 - `src/routes/` pages, `src/components/`, `src/contexts/AuthContext.tsx`, `src/utils/` (`sanitize.ts` uses DOMPurify)
-- `src/services/read.ts` (`ReadService`, mirrors `apps/mobile/src/services/read.ts`), `storage.ts` (localStorage
+- `src/services/read.ts` (`ReadService`), `storage.ts` (localStorage
   adapter), `system.ts` (server version from `/health/live`)
 - Auth, server-URL config, API types and HTTP helpers come from `apps/shared` (`@cairn/shared`, consumed from source
   via the alias in `vite.config.ts`; no build step). Authenticated calls go through `AuthService.fetchWithAuth`.

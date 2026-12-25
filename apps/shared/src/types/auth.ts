@@ -1,7 +1,6 @@
 export interface User {
   id: string;
   email?: string;
-  expoDeviceId?: string;
   createdAt: string;
   updatedAt: string;
   lastLoginAt: string;
@@ -28,8 +27,4 @@ export interface RegisterRequest {
 export interface LoginRequest {
   email: string;
   password: string;
-}
-
-export interface MobileAuthRequest {
-  expo_device_id: string;
 }

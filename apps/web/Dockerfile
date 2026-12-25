@@ -5,8 +5,8 @@ WORKDIR /app
 
 # Install workspace dependencies. The root manifest + lockfile drive the install;
 # both workspace package.json files must be present for npm to link them. The
-# install is scoped to web + shared so apps/mobile (also a workspace member, but
-# not part of the web image) is neither required nor fetched.
+# install is scoped to web + shared so design/tokens (also a workspace member,
+# but not part of the web image) is neither required nor fetched.
 COPY package.json package-lock.json ./
 COPY apps/web/package.json apps/web/package.json
 COPY apps/shared/package.json apps/shared/package.json

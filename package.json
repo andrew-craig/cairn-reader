@@ -4,7 +4,6 @@
   "workspaces": [
     "apps/web",
     "apps/shared",
-    "apps/mobile",
     "design/tokens"
   ]
 }

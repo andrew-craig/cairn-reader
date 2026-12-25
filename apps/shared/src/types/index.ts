@@ -1,6 +1,4 @@
-// Framework-agnostic data models shared by the mobile and web clients.
-// Note: navigation.ts (React Navigation param lists) is intentionally NOT
-// re-exported here — it is client-specific and does not belong in shared.
+// Framework-agnostic data models used by the web client.
 export * from './article';
 export * from './auth';
 export * from './read';

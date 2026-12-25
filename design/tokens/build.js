@@ -42,13 +42,6 @@ ${cssVars(dark, '    ')}
   },
 });
 
-StyleDictionary.registerFormat({
-  name: 'typescript/color-schemes',
-  format: ({ dictionary }) => `// ${HEADER}
-export const Colors = ${JSON.stringify(byMode(dictionary), null, 2).replace(/"(\w+)":/g, '$1:').replace(/"/g, "'")};
-`,
-});
-
 // '#RRGGBB' or '#RRGGBBAA' to Android's '#[AA]RRGGBB'.
 const argb = (hex) => (hex.length === 9 ? `#${hex.slice(7)}${hex.slice(1, 7)}` : hex);
 const composeColor = (hex) => `Color(0x${argb(hex).slice(1).padStart(8, 'F')})`;
@@ -149,10 +142,6 @@ const sd = new StyleDictionary({
     site: {
       buildPath: new URL('../../apps/site/src/styles/', import.meta.url).pathname,
       files: [{ destination: 'colors.css', format: 'css/color-schemes' }],
-    },
-    mobile: {
-      buildPath: new URL('../../apps/mobile/src/constants/', import.meta.url).pathname,
-      files: [{ destination: 'colors.ts', format: 'typescript/color-schemes' }],
     },
     android: {
       buildPath: new URL('../../apps/android/app/src/main/', import.meta.url).pathname,

@@ -7,7 +7,7 @@ This document provides a detailed overview of Cairn's architecture, design decis
 - [System Overview](#system-overview)
 - [iOS App](#ios-app)
 - [Android App](#android-app)
-- [React Native App](#react-native-app)
+- [Offline Reading](#offline-reading)
 - [Web App](#web-app)
 - [KOReader Plugin](#koreader-plugin)
 - [User Service](#user-service)
@@ -86,7 +86,7 @@ The selfhost single-container build (`infrastructure/docker/selfhost/`) runs eve
 
 ## iOS App
 
-The iOS App (`apps/ios`) is a native Swift/SwiftUI client and the only iOS build; it replaced the React Native app's iOS build and keeps its bundle id (`com.cairnapp.cairnreader`). It talks to the same REST APIs and follows the same offline model as the React Native App below, built from system components (`TabView`, `NavigationStack`, `List`, `.searchable`, `.swipeActions`, sheets and forms).
+The iOS App (`apps/ios`) is a native Swift/SwiftUI client and the only iOS build (bundle id `com.cairnapp.cairnreader`). It is built from system components (`TabView`, `NavigationStack`, `List`, `.searchable`, `.swipeActions`, sheets and forms).
 
 **Technology Stack**:
 - Swift 6, SwiftUI, iOS 26 minimum (iPhone and iPad)
@@ -99,7 +99,7 @@ The iOS App (`apps/ios`) is a native Swift/SwiftUI client and the only iOS build
 
 ## Android App
 
-The Android App (`apps/android`) is a native Kotlin/Jetpack Compose client, ported from the iOS App and developed together with it: the same types, rules and data ownership, with Material 3 components. It is not released yet; it replaces the React Native App below once it has passed QA on physical devices.
+The Android App (`apps/android`) is a native Kotlin/Jetpack Compose client, ported from the iOS App and developed together with it: the same types, rules and data ownership, with Material 3 components. It is not released yet.
 
 **Technology Stack**:
 - Kotlin, Jetpack Compose with Material 3, Navigation 3; Android 10 (API 29) minimum
@@ -109,110 +109,16 @@ The Android App (`apps/android`) is a native Kotlin/Jetpack Compose client, port
 
 See [apps/android/CLAUDE.md](/apps/android/CLAUDE.md) for the code layout, how it maps to the iOS code, and where the two deliberately differ.
 
-## React Native App
+## Offline Reading
 
-The React Native App (`apps/mobile`) is the previous Android client: it gets no new features and is removed once the native Android App replaces it. It is an Expo client for Android (it also runs on web for development) that lets users save and read articles from RSS feeds, newsletters, and manually added links. It contains no business logic of its own — auth and storage both live in the backend services — and acts as a thin REST client with local persistence for tokens and an offline-friendly article cache.
+Both native apps work this way. Reads articles are readable with no network connection, and edits made offline sync once the connection returns. Feed items are never written to the local store or prefetched and stay online-only (only the last Feed page is kept, to show while a refresh is pending or has failed).
 
-### Service Purpose and Responsibilities
-
-**Core Responsibilities**:
-- Tab-based navigation across Feed (skim list), Reads (articles to read or triage), and You (profile/settings), plus modal/stack screens for article detail, adding links, and search
-- Device-ID and email/password authentication, with proactive access-token refresh before each API call
-- A service layer (`AuthService`, `ReadService`) that attaches `Authorization: Bearer` headers and retries on 401/5xx
-- Local persistence via AsyncStorage (auth tokens, the chosen backend server URL, and a stale-render snapshot of the last Feed page) and SQLite (the offline-capable Reads article store — see "Offline Reading" below)
-- Runtime backend switching (a server URL field on the login screen) for pointing the app at a self-hosted or local backend without a rebuild
-
-**Technology Stack**:
-- React Native 0.81 + Expo SDK 54 (Android; Web for development)
-- TypeScript, React Navigation (stack + bottom tabs)
-- React Context (`AuthContext`) for auth state
-- `@cairn/shared` workspace package for the API config layer and data types (shared with the web app)
-- AsyncStorage for the Feed snapshot and auth/session state; `expo-sqlite` for the offline Reads store; `expo-network` for connectivity detection
-- `react-native-render-html` for rendering saved article content
-
-### App Architecture
-
-```mermaid
-flowchart LR
-    subgraph MobileApp["React Native App (Expo)"]
-        direction TB
-        Login["LoginScreen<br/>device ID or email/password"]
-        AddArticle["AddArticleScreen<br/>(global modal, + header button)"]
-
-        subgraph FeedTab["Feed tab"]
-            Feed["FeedScreen"]
-        end
-
-        subgraph ReadsTab["Reads tab"]
-            Reads["ReadsScreen"]
-            Bookmarks["BookmarksScreen"]
-        end
-
-        Detail["ReadArticleDetailScreen<br/>(shared reader)"]
-
-        subgraph YouTab["You tab"]
-            You["YouScreen"]
-            Account["AccountScreen"]
-            Rss["RssScreen"]
-            Newsletters["NewslettersScreen"]
-            About["AboutScreen"]
-        end
-
-        subgraph Services["Service layer (src/services/)"]
-            AuthSvc["AuthService"]
-            ReadSvc["ReadService"]
-        end
-
-        AuthCtx["AuthContext (React Context)"]
-        Storage["AsyncStorage<br/>tokens + article cache"]
-    end
-
-    subgraph Backend["Backend services (single server URL, path-routed)"]
-        UserSvc["User Service<br/>:8082"]
-        Content["Content Service<br/>:8083"]
-        EmailIngest["Email Ingest Service<br/>:8089"]
-    end
-
-    Login -->|"loginWithDevice() / loginWithEmail()"| AuthSvc
-    AuthCtx -->|"ensureValidToken() on launch"| AuthSvc
-    AuthSvc -->|"persist access + refresh tokens"| Storage
-    AuthSvc -->|"POST /api/v1/auth/..."| UserSvc
-
-    Feed --> ReadSvc
-    Reads --> ReadSvc
-    Bookmarks --> ReadSvc
-    Detail --> ReadSvc
-    AddArticle --> ReadSvc
-    Rss --> ReadSvc
-    Newsletters --> ReadSvc
-
-    Feed --> Detail
-    Reads --> Detail
-
-    ReadSvc -->|"getAccessToken()"| AuthSvc
-
-    ReadSvc -->|"Bearer token · /api/v1/content/..."| Content
-    ReadSvc -->|"Bearer token · /api/v1/source/email/..."| EmailIngest
-
-    You --> Account
-    You --> Rss
-    You --> Newsletters
-    You --> About
-    You --> Bookmarks
-```
-
-The app talks to a single backend server URL (defaulting to `https://cairnreader.app`, overridable per-device) rather than per-service hosts; the ports above are the underlying services that URL's `/api/v1/...` paths route to in the dev `docker-compose` environment.
-
-### Offline Reading
-
-Reads articles are readable with no network connection, and edits made offline sync once the connection returns. Feed items are never written to the local store or prefetched and stay online-only (only the last Feed page is kept as a stale-render snapshot).
-
-- **Local store**: a single on-device SQLite database (`expo-sqlite`, `apps/mobile/src/services/db.ts`) holds an `articles` table (metadata, user state, and an opportunistically cached `body`) and an `outbox` table, migrated via `PRAGMA user_version`. `ArticleStore` is a read-through cache for the initial render of the Reads, Bookmarks, and article-detail screens — pagination against the network is unaffected.
-- **Body prefetch**: after every list sync, `ArticlePrefetchService` downloads `cleaned_html` in the background for unread/reading articles with no cached body — newest first, 3 concurrent workers, capped at the 100 most recently added Reads articles, then evicts cached bodies outside that cap. A body is diffed against the server's `content_hash` from the list page, so an unchanged body is never re-downloaded; a changed hash clears the stale cached body until it's refetched.
-- **Mutation outbox**: status, favorite, scroll-position, and archive edits write to the local store first, then attempt the backend call; a `NetworkError` (server unreachable) queues the write in the `outbox` table instead of losing it. The outbox drains in FIFO order on reconnect, replaying each row until one comes back retryable (network/401/5xx), which halts the batch to preserve ordering — a definitive 4xx drops the row instead of retrying it forever.
-- **Connectivity and sync triggers**: `expo-network` backs a global offline banner and gates the prefetch pass and the article-detail network fetch (both skip outright while offline; mutations instead just attempt the call and let a thrown `NetworkError` route them to the outbox). A sync (outbox drain, then prefetch) fires on reconnect, on the app returning to the foreground, and on every Reads sync (including pull-to-refresh) — never merely because the app happens to be online or active.
+- **Local store**: one SQLite database per user holds an `articles` table (metadata, user state, and an opportunistically cached `body`) and an `outbox` table. It is the source of truth for Reads: screens observe it, and list syncs write to it.
+- **Body prefetch**: after a sync, `cleaned_html` is downloaded for the 100 newest unread Reads articles with no cached body, newest first, 3 at a time; cached bodies outside that cap are evicted. A body is dropped, and fetched again, when the server's `content_hash` changes.
+- **Mutation outbox**: status, favorite, scroll-position and list edits write the store and an outbox row in one transaction; the outbox is the only code that sends them. It drains in FIFO order and stops at the first retryable failure (network, 401, 5xx) to preserve ordering. Any other 4xx drops the row, and the next sync restores the server's state.
+- **Sync triggers**: a sync (outbox drain, then prefetch) runs when the connection returns and when the app comes to the foreground; loading the first page of Reads also drains and prefetches.
 - **Conflict resolution**: last-write-wins, no client timestamps or server versioning — acceptable for a single-device-dominant read-it-later app, but a replayed offline write can clobber a newer value written from another device in the meantime.
-- **Out of scope**: the web app (no service worker/IndexedDB — an explicit non-goal per `docs/detailed_requirements/web_app_requirements.md`), image caching (remote `<img>` URLs still fail silently offline; tracked separately), backend delta-sync/ETag support, and manual per-article download (prefetch is automatic, not user-triggered).
+- **Out of scope**: the web app (no service worker/IndexedDB — an explicit non-goal per `docs/detailed_requirements/web_app_requirements.md`), image caching, backend delta-sync/ETag support, and manual per-article download.
 
 ---
 
@@ -224,8 +130,8 @@ The Web App is a React (Vite) browser client offering the same core reading expe
 
 **Core Responsibilities**:
 - Route-based navigation across Feed, Reads, and You (account/rss/newsletters/bookmarks/about), guarded by a `RequireAuth` route wrapper
-- Email/password authentication only — browsers have no Expo device identifier, so device-ID login (mobile-only) isn't offered
-- A service layer: `AuthService` comes from `@cairn/shared` (shared with the React Native App); `ReadService` and `SystemService` live in `apps/web/src/services` and are ported from the React Native App's equivalents, with a `localStorage` adapter (`storage.ts`)
+- Email/password authentication only — browsers have no device identifier, so device-ID login (mobile-only) isn't offered
+- A service layer: `AuthService` comes from `@cairn/shared`; `ReadService` and `SystemService` live in `apps/web/src/services`, with a `localStorage` adapter (`storage.ts`)
 - Session persistence via `localStorage`, with proactive token refresh and a single 401-retry choke point (`fetchWithAuth`)
 - Same-origin backend resolution by default (`window.location.origin`), overridable via `VITE_API_URL` in development — this is what lets the selfhost single-container build (port `8099`) serve the SPA and all APIs behind one origin
 
@@ -233,7 +139,7 @@ The Web App is a React (Vite) browser client offering the same core reading expe
 - React + Vite, TypeScript
 - React Router (`BrowserRouter`)
 - React Context (`AuthContext`) for auth state
-- `@cairn/shared` workspace package for the API config layer and data types (shared with the mobile app)
+- `@cairn/shared` workspace package for the API config layer and data types
 - `localStorage` for token and session persistence
 
 ### App Architecture
@@ -305,7 +211,7 @@ flowchart TB
 
 ### Authentication and Session Handling
 
-- `AuthService` is the `@cairn/shared` implementation (the React Native App subclasses it to add device-ID login and account upgrade). The web app wires in a `localStorage` storage adapter instead of `AsyncStorage` and uses email/password login only — there is no device-ID login.
+- `AuthService` is the `@cairn/shared` implementation. The web app wires in a `localStorage` storage adapter and uses email/password login only — there is no device-ID login.
 - Tokens (`access_token`, `refresh_token`, `expires_at`, `user`) are cached both in static class fields and `localStorage`, so any tab reload rehydrates the session via `AuthService.initialize()`.
 - `AuthService.fetchWithAuth()` is the single choke point every authenticated service call goes through: it proactively refreshes a token expiring within 5 minutes, and reactively retries once on an HTTP 401 before giving up and clearing the session.
 - `AuthContext` wraps the router, exposes `{ user, isAuthenticated, isLoading, login, logout }`, and subscribes to `AuthService.onAuthStateChange` so a token wipe triggered deep inside a service call (e.g. a failed refresh) is reflected in the UI and redirects to `/login` via the `RequireAuth` route guard.
@@ -313,7 +219,7 @@ flowchart TB
 
 ### API Client Layer
 
-- `ReadService` and `SystemService` are thin, per-domain wrappers around `fetch`/`AuthService.fetchWithAuth`, each ported from the equivalent mobile service and adapted to `@cairn/shared`'s `getServerUrl()`.
+- `ReadService` and `SystemService` are thin, per-domain wrappers around `fetch`/`AuthService.fetchWithAuth`, built on `@cairn/shared`'s `getServerUrl()`.
 - `ReadService` talks to the Content Service for everything under `/api/v1/content/*` — the Feed and Reads lists (`?list=feed|reads`), search, saving/removing articles, URL/feed detection, the unified subscriptions list, and choosing Feed or Reads per source — and to the Email Ingest Service for the user's newsletter ingest address. The Content Service, not the browser, is what talks to the Ingest RSS Service server-to-server.
 - All response envelopes (`{ data, pagination? }` / `{ message | error }`) are parsed consistently, and backend DTOs are mapped into the shared `Article` UI shape before components ever see them.
 
@@ -573,9 +479,9 @@ GET  /health/ready             # Readiness check (DB + Vault connectivity)
 **Authentication Endpoints** (all under `/api/v1/auth`, rate-limited as a single group):
 ```
 POST /api/v1/auth/register             # Create account with email/password
-POST /api/v1/auth/register/mobile      # Create mobile-only account (Expo device ID)
+POST /api/v1/auth/register/mobile      # Create mobile-only account (device ID)
 POST /api/v1/auth/login                # Login with email/password
-POST /api/v1/auth/login/mobile         # Login with Expo device ID
+POST /api/v1/auth/login/mobile         # Login with device ID
 POST /api/v1/auth/refresh              # Exchange refresh token for new access + refresh token
 POST /api/v1/auth/logout               # Revoke the sign-in (token family) a refresh token belongs to
 POST /api/v1/auth/logout-all           # Revoke all refresh tokens for the user (requires auth)

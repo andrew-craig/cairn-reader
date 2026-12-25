@@ -1,10 +1,10 @@
-// Server-URL state and persistence for the Cairn API client, shared by
-// apps/mobile and apps/web (docs/decisions/web-app-adr.md — single source of truth).
+// Server-URL state and persistence for the Cairn API client, used by apps/web
+// (docs/decisions/web-app-adr.md).
 //
 // Two things are app-specific and therefore injected rather than hardcoded here:
-//   - the *default* server URL (mobile ships against a fixed backend; web
-//     defaults to its serving origin) — supplied via configureDefaultServerUrl.
-//   - the persistence backend (AsyncStorage on mobile, localStorage on web) —
+//   - the *default* server URL (web defaults to its serving origin) —
+//     supplied via configureDefaultServerUrl.
+//   - the persistence backend (localStorage on web) —
 //     supplied as a StorageAdapter via configureStorage.
 // Both must be configured once during app startup before getServerUrl/
 // loadServerUrl/setServerUrl are used.

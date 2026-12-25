@@ -90,7 +90,8 @@ curl http://localhost:8083/health/ready   # includes DB check
 If `type` is omitted the service detects it. Request and response shapes are in [api/openapi.yaml](api/openapi.yaml).
 
 The Add flow in the web, Android and iOS apps calls `/detect` first and submits with the detected type hint
-(see `apps/web/src/components/AddLinkModal.tsx`, `apps/mobile/src/components/AddLinkModal.tsx`,
+(see `apps/web/src/components/AddLinkModal.tsx`,
+`apps/android/app/src/main/java/com/cairnapp/cairnreader/features/addlink/AddLinkModel.kt`,
 `apps/ios/CairnReader/Features/AddLink/AddLinkModel.swift`).
 
 ## API Endpoints

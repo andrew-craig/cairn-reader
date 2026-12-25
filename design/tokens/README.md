@@ -10,8 +10,7 @@ mode with the same token names (the build fails if they differ).
 |-----|----------------|---------|
 | Web | `apps/web/src/theme/colors.css` | `var(--color-text-secondary)`; dark values under `prefers-color-scheme: dark` |
 | Marketing site (`apps/site`) | `apps/site/src/styles/colors.css` | Same as web |
-| Android (React Native, `apps/mobile`) | `apps/mobile/src/constants/colors.ts` | `Colors[useColorScheme() ?? 'light'].textSecondary` |
-| Android (native, `apps/android`) | `app/src/main/java/com/cairnapp/cairnreader/app/Colors.kt`; `background` and `brand` also in `app/src/main/res/values{,-night}/colors.xml` for the window, splash screen and launcher icon | `MaterialTheme.colorScheme` where `app/Theme.kt` maps the token to a Material role, else `CairnTheme.colors.info` |
+| Android (`apps/android`) | `app/src/main/java/com/cairnapp/cairnreader/app/Colors.kt`; `background` and `brand` also in `app/src/main/res/values{,-night}/colors.xml` for the window, splash screen and launcher icon | `MaterialTheme.colorScheme` where `app/Theme.kt` maps the token to a Material role, else `CairnTheme.colors.info` |
 | iOS (native) | `apps/ios/CairnReader/Resources/Colors.xcassets` (one colorset per token) | `Color(.textSecondary)`; light/dark switch natively. The app's accent colour is `primary` and its launch screen background is `background` |
 
 ## Changing a color
@@ -22,8 +21,3 @@ mode with the same token names (the build fails if they differ).
    the generated files do not match the source.
 
 Never hardcode a color in an app. If no token fits, add one here.
-
-## Not generated
-
-- `apps/mobile/app.json` (`backgroundColor` for the splash and Android icon) is static Expo config and cannot import
-  tokens. It holds a copy of `light.background`; update it by hand if that changes.
