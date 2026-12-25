@@ -12,7 +12,14 @@ sealed class NetworkError(cause: Throwable?) :
     Exception("Unable to reach the server. Please try again later.", cause) {
     class Unreachable(cause: Throwable? = null) : NetworkError(cause)
     class Timeout(cause: Throwable? = null) : NetworkError(cause)
-    class UndecodableBody(cause: Throwable? = null) : NetworkError(cause)
+
+    /**
+     * [reason] says what failed, for the log. The parser's exception is not kept as the cause, because
+     * its message quotes the body, which can hold tokens.
+     */
+    class UndecodableBody(private val reason: String) : NetworkError(null) {
+        override fun toString() = "${super.toString()} ($reason)"
+    }
 }
 
 /**

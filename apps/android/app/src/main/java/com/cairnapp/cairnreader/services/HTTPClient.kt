@@ -20,12 +20,13 @@ import kotlinx.serialization.json.JsonNamingStrategy
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okio.BufferedSink
 
 /** One request against the configured server. */
 data class HTTPRequest(
@@ -76,7 +77,7 @@ class HTTPClient(val server: ServerConfig, private val client: OkHttpClient = de
                 json.decodeFromString(response, body)
             } catch (e: IllegalArgumentException) {
                 // Also a value a type refused (a malformed date); SerializationException is one.
-                throw NetworkError.UndecodableBody(e)
+                throw NetworkError.UndecodableBody("${e::class.simpleName} for ${response.descriptor}")
             }
         }
 
@@ -126,9 +127,9 @@ class HTTPClient(val server: ServerConfig, private val client: OkHttpClient = de
 
     /** OkHttp insists on a body for these methods, so one without content is sent as empty. */
     private fun body(request: HTTPRequest): RequestBody? {
-        if (request.body != null) return request.body.toByteArray().toRequestBody(JSON_TYPE)
+        if (request.body != null) return OneShotBody(request.body.toByteArray(), JSON_TYPE)
         return when (request.method) {
-            HTTPRequest.Method.POST, HTTPRequest.Method.PUT, HTTPRequest.Method.PATCH -> RequestBody.EMPTY
+            HTTPRequest.Method.POST, HTTPRequest.Method.PUT, HTTPRequest.Method.PATCH -> OneShotBody(ByteArray(0))
             HTTPRequest.Method.GET, HTTPRequest.Method.DELETE -> null
         }
     }
@@ -170,6 +171,20 @@ class HTTPClient(val server: ServerConfig, private val client: OkHttpClient = de
                 }
             }
         }
+    }
+}
+
+/**
+ * A body that OkHttp sends at most once. By default it sends a request again when the connection drops
+ * before the answer, though the server may have handled it: a repeated token refresh is refused, which
+ * signs the user out. Requests without a body are still sent again.
+ */
+private class OneShotBody(private val content: ByteArray, private val type: MediaType? = null) : RequestBody() {
+    override fun contentType() = type
+    override fun contentLength() = content.size.toLong()
+    override fun isOneShot() = true
+    override fun writeTo(sink: BufferedSink) {
+        sink.write(content)
     }
 }
 

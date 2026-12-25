@@ -53,8 +53,9 @@ class FeedCache(file: File) {
             } catch (e: IOException) {
                 Log.e(TAG, "Loading the cached Feed failed", e)
                 emptyList()
-            } catch (e: IllegalArgumentException) {
-                Log.e(TAG, "Decoding the cached Feed failed", e)
+            } catch (_: IllegalArgumentException) {
+                // Without the exception: its message can quote the content.
+                Log.e(TAG, "Decoding the cached Feed failed")
                 emptyList()
             }
         }

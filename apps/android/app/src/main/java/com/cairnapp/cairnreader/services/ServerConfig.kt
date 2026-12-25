@@ -4,7 +4,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
@@ -12,7 +15,10 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  * in the app's preferences.
  */
 class ServerConfig(private val preferences: DataStore<Preferences>) {
-    suspend fun url(): String = preferences.data.first()[KEY] ?: DEFAULT_URL
+    /** The server's URL now and after each change. */
+    val urls: Flow<String> = preferences.data.map { it[KEY] ?: DEFAULT_URL }.distinctUntilChanged()
+
+    suspend fun url(): String = urls.first()
 
     /**
      * Saves [input] (normalized: trimmed, trailing slashes dropped, `https://` added when there is
@@ -43,29 +49,6 @@ class ServerConfig(private val preferences: DataStore<Preferences>) {
                 text = if (host.isEmpty()) "" else "https://$host"
             }
             return if (text.toHttpUrlOrNull() == null) DEFAULT_URL else text
-        }
-
-        /**
-         * Whether [url] names a server on the local network, which Android 17 lets an app reach only
-         * with the user's permission: a private or link-local address, a `.local` name or a single
-         * label (`nas`). Goes by the text alone, without a lookup, so a public name that resolves to a
-         * private address is not recognised.
-         */
-        fun isLocalNetwork(url: String): Boolean {
-            // Canonical: lowercase, IPv6 without brackets, an IPv4-mapped address as IPv4.
-            val host = url.toHttpUrlOrNull()?.host?.trimEnd('.') ?: return false
-            if (':' in host) {
-                // fe80::/10 (link-local) and fc00::/7 (unique local).
-                val first = host.substringBefore(':').toIntOrNull(16) ?: return false
-                return first and 0xffc0 == 0xfe80 || first and 0xfe00 == 0xfc00
-            }
-            val octets = host.split('.').map { it.toIntOrNull() }
-            if (octets.size == 4 && null !in octets) {
-                val (first, second) = octets.filterNotNull()
-                return first == 10 || first == 172 && second in 16..31 || first == 192 && second == 168 ||
-                    first == 169 && second == 254
-            }
-            return host.endsWith(".local") || '.' !in host && host != "localhost"
         }
     }
 }

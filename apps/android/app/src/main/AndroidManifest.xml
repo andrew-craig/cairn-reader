@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Android 17 asks the user before an app may reach a local address: a self-hosted server at home.
-         Requested by LoginScreen, only for such a server. -->
+         Requested by LocalNetworkPermission, only for such a server. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <!-- No backup or device transfer: the session is encrypted with a Keystore key that never leaves the

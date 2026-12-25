@@ -8,13 +8,17 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,7 +50,7 @@ sealed interface RootScreen {
 
 /**
  * Progress while the saved session is checked, Login when signed out, the tabs when signed in. The
- * offline banner sits above all three.
+ * offline banner sits above all three. Also asks for local network access when the server needs it.
  *
  * Window insets: the app draws edge to edge, and whatever is drawn at an edge consumes that edge's
  * insets (the banner the top, `MainTabs` the edge its navigation bar or rail is on). A screen
@@ -57,9 +61,12 @@ fun RootView(
     sessionModel: SessionModel,
     connectivity: Connectivity,
     systemService: SystemService,
+    localNetworkAccess: LocalNetworkAccess,
     loginModel: LoginModel,
 ) {
     val isOnline by connectivity.isOnline.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    LocalNetworkPermission(localNetworkAccess, isOnline, snackbar)
     val top = WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
     Surface(Modifier.fillMaxSize()) {
         Column {
@@ -80,5 +87,6 @@ fun RootView(
                 }
             }
         }
+        Box(Modifier.fillMaxSize().safeDrawingPadding(), Alignment.BottomCenter) { SnackbarHost(snackbar) }
     }
 }

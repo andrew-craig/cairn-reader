@@ -17,7 +17,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             CairnTheme {
                 RootView(
-                    app.sessionModel, app.connectivity, app.systemService,
+                    app.sessionModel, app.connectivity, app.systemService, app.localNetworkAccess,
                     loginModel = viewModel {
                         LoginModel(app.sessionModel.auth, app.server, onSignedIn = app.sessionModel::login)
                     },

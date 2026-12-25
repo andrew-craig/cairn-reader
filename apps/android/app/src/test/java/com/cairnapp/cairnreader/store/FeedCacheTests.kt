@@ -9,9 +9,11 @@ import com.cairnapp.cairnreader.support.temporaryFile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.shadows.ShadowLog
 
 private val article = Article(
     id = "a1", url = "https://example.com/a1", title = "One", description = "A description", isRead = false,
@@ -35,8 +37,12 @@ class FeedCacheTests {
     @Test
     fun loadsAnEmptyListWhenTheCachedValueIsCorrupt() = runTest {
         val file = temporaryFile("feed.json")
-        file.writeText("{not json")
+        file.writeText("{private text")
         assertTrue(FeedCache(file).load().isEmpty())
+        // Android only: the parser's exception quotes the content.
+        val logged = ShadowLog.getLogs().joinToString { "${it.msg} ${it.throwable?.stackTraceToString()}" }
+        assertTrue(logged, "Decoding the cached Feed failed" in logged)
+        assertFalse(logged, "private" in logged)
     }
 
     @Test

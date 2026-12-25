@@ -77,7 +77,8 @@ An edit to the reader page or fonts changes both apps, so check both. Where iOS 
 | Device id | `ANDROID_ID` | No `identifierForVendor` |
 | Storage location | The app's private files | No App Group |
 | SQLite | Packaged with the app | Android 10's has no upsert, and system cursors limit a row to 2 MB |
-| Self-hosted server on a local address | Asks for `ACCESS_LOCAL_NETWORK` when the server is saved | Android 17 blocks local addresses without it |
+| Self-hosted server on a local address | `app/LocalNetworkAccess.kt` asks for `ACCESS_LOCAL_NETWORK` at launch and when the server changes, if the server's name resolves to a local address | Android 17 blocks local addresses without it |
+| Interrupted requests | A request with a body is sent at most once (`OneShotBody`) | OkHttp would otherwise repeat a POST that the server may have handled |
 | Plain http | Debug builds allow `10.0.2.2` and `localhost` | A backend on the development machine |
 
 ## Layout

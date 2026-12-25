@@ -1,12 +1,5 @@
 package com.cairnapp.cairnreader.features.login
 
-import android.Manifest
-import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -23,23 +16,17 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.LocalAutofillManager
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -52,24 +39,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
 import com.cairnapp.cairnreader.R
 import com.cairnapp.cairnreader.app.CairnTheme
-import com.cairnapp.cairnreader.services.ServerConfig
 import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen(model: LoginModel) {
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     var showsServerSheet by rememberSaveable { mutableStateOf(false) }
-    val refused = stringResource(R.string.local_network_refused)
-    val requestLocalNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (!it) scope.launch { snackbar.showSnackbar(refused, duration = SnackbarDuration.Long) }
-    }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
-        contentWindowInsets = WindowInsets.safeDrawing,
-    ) { padding ->
+    Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -98,15 +74,7 @@ fun LoginScreen(model: LoginModel) {
 
     // Once the saved server is known, as the sheet starts with it.
     if (showsServerSheet && model.savedServerURL != null) {
-        ServerSheet(
-            model,
-            onSaved = {
-                if (needsLocalNetworkPermission(context, model.serverURL)) {
-                    requestLocalNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-                }
-            },
-            onDismiss = { showsServerSheet = false },
-        )
+        ServerSheet(model, onDismiss = { showsServerSheet = false })
     }
 }
 
@@ -158,9 +126,3 @@ private fun LoginForm(model: LoginModel, modifier: Modifier) {
         ) { Text(stringResource(R.string.create_account)) }
     }
 }
-
-/** Whether Android would block requests to [serverURL] until the user allows local network access. */
-@ChecksSdkIntAtLeast(api = Build.VERSION_CODES.CINNAMON_BUN)
-private fun needsLocalNetworkPermission(context: Context, serverURL: String): Boolean =
-    Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN && ServerConfig.isLocalNetwork(serverURL) &&
-        context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED

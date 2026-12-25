@@ -31,6 +31,8 @@ class CairnReaderApp : Application() {
         private set
     lateinit var systemService: SystemService
         private set
+    lateinit var localNetworkAccess: LocalNetworkAccess
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -40,6 +42,7 @@ class CairnReaderApp : Application() {
                 preferencesDataStoreFile("server")
             },
         )
+        localNetworkAccess = LocalNetworkAccess(server)
         val client = HTTPClient(server)
         val auth = AuthService(
             client, KeystoreSessionStorage(File(filesDir, "session")), deviceID = { AuthService.androidID(this) },
