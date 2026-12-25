@@ -233,13 +233,15 @@ class ReaderModel(
 
     /**
      * Takes a reading of the scroll geometry. Only a reading taken once the page has loaded and while
-     * the user is scrolling counts: it is saved, at most once per [saveInterval], and marks the
-     * article completed once [COMPLETED_THRESHOLD] of it has been read.
+     * the user is scrolling counts. For any article it is where the page is restored when it loads
+     * again, after a rotation say; for a Reads article it is also saved, at most once per
+     * [saveInterval], and marks the article completed once [COMPLETED_THRESHOLD] of it has been read.
      */
     fun scrolled(scroll: Scroll) {
-        if (!tracksProgress || !scroll.hasLoaded || !scroll.isUserScrolling || scroll.contentHeight <= 0) return
+        if (!scroll.hasLoaded || !scroll.isUserScrolling || scroll.contentHeight <= 0) return
         restoreFraction = (scroll.offset / scroll.contentHeight).coerceIn(0.0, 1.0)
         hasScrolled = true
+        if (!tracksProgress) return
         if (!hasMarkedCompleted &&
             (scroll.offset + scroll.viewport) / scroll.contentHeight >= COMPLETED_THRESHOLD
         ) {
@@ -260,7 +262,7 @@ class ReaderModel(
     suspend fun leave() {
         trailingSave?.cancel()
         trailingSave = null
-        if (hasScrolled && !isFinished) saveScrollPosition(restoreFraction)
+        if (tracksProgress && hasScrolled && !isFinished) saveScrollPosition(restoreFraction)
     }
 
     // endregion

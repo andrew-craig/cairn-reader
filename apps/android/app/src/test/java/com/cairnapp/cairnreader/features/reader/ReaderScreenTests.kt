@@ -4,10 +4,13 @@ import android.app.Application
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Uri
+import android.os.Bundle
 import android.os.Looper
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeProvider
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -15,8 +18,11 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -155,7 +161,7 @@ class ReaderScreenTests {
         show(storedArticle("a1"))
         val view = waitForPage()
 
-        for (url in listOf("intent://a#Intent;end", "mailto:a@b.com", "https://appassets.androidplatform.net/b")) {
+        for (url in listOf("intent://a#Intent;end", "javascript:alert(1)", "https://appassets.androidplatform.net/b")) {
             assertTrue(tapLink(view, url))
         }
         assertTrue("a redirect", tapLink(view, "https://www.example.org/b", hasGesture = false))
@@ -175,21 +181,110 @@ class ReaderScreenTests {
         assertEquals("https://example.com/a1", startedActivity().dataString)
     }
 
+    /** An email's article has no web address to compare with, and a mail link neither. */
+    @Test
+    fun aMailOrPhoneLinkIsOpenedOrCopied() {
+        show(storedArticle("a1").copy(url = "email://abc"))
+        val view = waitForPage()
+
+        tapLink(view, "mailto:ada@example.org?subject=Hello")
+        compose.onNodeWithText("ada@example.org").assertIsDisplayed()
+        compose.onNodeWithText("Save to Reads").assertDoesNotExist()
+        compose.onNodeWithText("Copy").assertIsDisplayed()
+        compose.onNodeWithText("Open").performClick()
+        val mail = startedActivity()
+        assertEquals(Intent.ACTION_SENDTO, mail.action)
+        assertEquals("mailto:ada@example.org?subject=Hello", mail.dataString)
+        compose.waitForIdle()
+
+        tapLink(view, "tel:+442079460000")
+        compose.onNodeWithText("+442079460000").assertIsDisplayed()
+        compose.onNodeWithText("Open").performClick()
+        val call = startedActivity()
+        assertEquals(Intent.ACTION_DIAL, call.action)
+        assertEquals("tel:+442079460000", call.dataString)
+    }
+
+    private fun assertProgress(isShown: Boolean) {
+        compose.waitForIdle()
+        compose.onAllNodes(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate))
+            .assertCountEquals(if (isShown) 1 else 0)
+    }
+
+    private fun WebView.commitPage() = compose.runOnUiThread {
+        shadowOf(this).webViewClient.onPageCommitVisible(this, ReaderWebView.PAGE_URL)
+    }
+
+    @Test
+    fun theProgressIndicatorStaysUntilEachPageShows() {
+        show(storedArticle("a1")) { storedArticle("a2") }
+        val first = waitForPage()
+        assertProgress(isShown = true)
+        first.commitPage()
+        assertProgress(isShown = false)
+
+        loseRenderer(first)
+        compose.waitForIdle()
+        val second = waitForPage()
+        assertProgress(isShown = true)
+        second.commitPage()
+        assertProgress(isShown = false)
+
+        compose.onNodeWithContentDescription("Next Article").performClick()
+        val next = waitForPage("a2")
+        assertProgress(isShown = true)
+        next.commitPage()
+        assertProgress(isShown = false)
+    }
+
+    @Test
+    fun theProgressIndicatorNeverStaysForever() {
+        show(storedArticle("a1"))
+        waitForPage()
+        assertProgress(isShown = true)
+
+        compose.mainClock.advanceTimeBy(31_000)
+
+        assertProgress(isShown = false)
+    }
+
+    @Test
+    fun aServicesScrollIsTheUsers() {
+        var scrolls = 0
+        val performed = mutableListOf<Int>()
+        val provider = ScrollingNodeProvider(
+            object : AccessibilityNodeProvider() {
+                override fun performAction(virtualViewId: Int, action: Int, arguments: Bundle?) =
+                    performed.add(action)
+            },
+        ) { scrolls += 1 }
+
+        assertTrue(provider.performAction(1, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null))
+        provider.performAction(1, AccessibilityNodeInfo.ACTION_NEXT_HTML_ELEMENT, null)
+        assertEquals(2, scrolls)
+        provider.performAction(1, AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+        provider.performAction(1, AccessibilityNodeInfo.ACTION_CLICK, null)
+        assertEquals(2, scrolls)
+        assertEquals(4, performed.size)
+    }
+
     @Suppress("DEPRECATION") // The constructor, which only a test has a use for.
+    private fun loseRenderer(view: WebView): Boolean = compose.runOnUiThread {
+        shadowOf(view).webViewClient.onRenderProcessGone(
+            view,
+            object : RenderProcessGoneDetail() {
+                override fun didCrash() = false
+                override fun rendererPriorityAtExit() = 0
+            },
+        )
+    }
+
     @Test
     fun aLostRendererIsReplaced() {
         show(storedArticle("a1"))
         val view = waitForPage()
 
-        val isHandled = compose.runOnUiThread {
-            shadowOf(view).webViewClient.onRenderProcessGone(
-                view,
-                object : RenderProcessGoneDetail() {
-                    override fun didCrash() = false
-                    override fun rendererPriorityAtExit() = 0
-                },
-            )
-        }
+        val isHandled = loseRenderer(view)
         compose.waitForIdle()
 
         assertTrue(isHandled)

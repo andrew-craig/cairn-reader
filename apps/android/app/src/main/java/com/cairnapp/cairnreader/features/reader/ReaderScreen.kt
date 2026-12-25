@@ -118,7 +118,7 @@ private fun ReaderScreen(
     val haptics = LocalHapticFeedback.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val openInBrowser = rememberOpenInBrowser {
+    val openLink = rememberOpenLink {
         scope.launch { snackbar.showSnackbar(resources.getString(R.string.reader_no_browser)) }
     }
     /** The link whose sheet is showing. */
@@ -175,7 +175,7 @@ private fun ReaderScreen(
                             R.string.reader_share, R.drawable.ic_share, { context.share(url, model.article.title) },
                         )
                     }
-                    MoreMenu(onOpen = url?.let { { openInBrowser(it) } }, onReport = { isReporting = true })
+                    MoreMenu(onOpen = url?.let { { openLink(it) } }, onReport = { isReporting = true })
                 },
             )
         },
@@ -194,8 +194,9 @@ private fun ReaderScreen(
                     onScroll = model::scrolled,
                     // The title opens the article in the browser; any other link asks what to do with it.
                     onLink = {
-                        if (it.toString().toHttpUrlOrNull() == model.article.url.toHttpUrlOrNull()) {
-                            openInBrowser(it)
+                        val page = it.toString().toHttpUrlOrNull()
+                        if (page != null && page == model.article.url.toHttpUrlOrNull()) {
+                            openLink(it)
                         } else {
                             haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                             link = it
@@ -212,10 +213,11 @@ private fun ReaderScreen(
         LinkSheet(
             url,
             onSave = { run { saveLink(url.toString()) } },
-            onOpen = { openInBrowser(url) },
+            onOpen = { openLink(url) },
             onCopy = {
                 scope.launch {
-                    clipboard.setClipEntry(ClipData.newPlainText(url.toString(), url.toString()).toClipEntry())
+                    val text = if (ReaderTemplate.isAddress(url)) url.address else url.toString()
+                    clipboard.setClipEntry(ClipData.newPlainText(text, text).toClipEntry())
                     // From Android 13 the system says so itself.
                     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                         snackbar.showSnackbar(resources.getString(R.string.reader_link_copied))
@@ -269,23 +271,29 @@ private fun MoreMenu(onOpen: (() -> Unit)?, onReport: () -> Unit) {
     }
 }
 
-/** What to do with a link tapped in the article, under the site it goes to. */
+/** What to do with a link tapped in the article, under the site, mail address or phone number it goes to. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LinkSheet(url: Uri, onSave: () -> Unit, onOpen: () -> Unit, onCopy: () -> Unit, onDismiss: () -> Unit) {
     val state = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     val scope = rememberCoroutineScope()
+    val isAddress = ReaderTemplate.isAddress(url)
     ModalBottomSheet(onDismiss, sheetState = state) {
         Text(
-            ArticleRow.domain(url.toString()) ?: url.toString(),
+            if (isAddress) url.address else ArticleRow.domain(url.toString()) ?: url.toString(),
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
             style = MaterialTheme.typography.titleMedium,
         )
-        for ((label, action) in listOf(
-            R.string.save_to_reads to onSave,
-            R.string.reader_open to onOpen,
-            R.string.reader_copy_link to onCopy,
-        )) {
+        val actions = if (isAddress) {
+            listOf(R.string.reader_open_address to onOpen, R.string.reader_copy_address to onCopy)
+        } else {
+            listOf(
+                R.string.save_to_reads to onSave,
+                R.string.reader_open to onOpen,
+                R.string.reader_copy_link to onCopy,
+            )
+        }
+        for ((label, action) in actions) {
             ListItem(
                 onClick = {
                     action()
@@ -306,13 +314,23 @@ private fun articleHTML(article: Article): String {
     return remember(article, baseSize, colors, assets) { ReaderTemplate.html(assets, article, baseSize, colors) }
 }
 
-/** Opens a web link in a Custom Tab; [onFailure] when the device has no browser. */
+/** The address of a `mailto:` or `tel:` link, without the subject and the like. */
+private val Uri.address: String get() = schemeSpecificPart.substringBefore('?').ifEmpty { toString() }
+
+/**
+ * Opens a web link in a Custom Tab, and a mail address or phone number in the app that writes or
+ * dials (the user still sends or calls); [onFailure] when the device has none.
+ */
 @Composable
-private fun rememberOpenInBrowser(onFailure: () -> Unit): (Uri) -> Unit {
+private fun rememberOpenLink(onFailure: () -> Unit): (Uri) -> Unit {
     val context = LocalContext.current
     return { url ->
         try {
-            CustomTabsIntent.Builder().build().launchUrl(context, url)
+            when (url.scheme) {
+                "mailto" -> context.startActivity(Intent(Intent.ACTION_SENDTO, url))
+                "tel" -> context.startActivity(Intent(Intent.ACTION_DIAL, url))
+                else -> CustomTabsIntent.Builder().build().launchUrl(context, url)
+            }
         } catch (_: ActivityNotFoundException) {
             onFailure()
         }

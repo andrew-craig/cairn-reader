@@ -56,6 +56,13 @@ object ReaderTemplate {
     fun webURL(string: String): Uri? =
         string.toUri().takeIf { (it.scheme == "https" || it.scheme == "http") && !it.host.isNullOrEmpty() }
 
+    /** [string] as a link the reader offers to open: http(s), `mailto:` or `tel:`; else null. */
+    fun linkURL(string: String): Uri? =
+        webURL(string) ?: string.toUri().takeIf { isAddress(it) && it.schemeSpecificPart.isNotEmpty() }
+
+    /** A mail address or phone number, not a page. */
+    fun isAddress(url: Uri): Boolean = url.scheme == "mailto" || url.scheme == "tel"
+
     /** The tokens the stylesheet uses, by CSS variable name. */
     private fun colorVariables(colors: CairnColors): String = listOf(
         "text" to colors.text, "text-secondary" to colors.textSecondary, "primary" to colors.primary,

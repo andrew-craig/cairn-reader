@@ -328,6 +328,8 @@ class ReaderModelTests {
         assertFalse(model.tracksProgress)
         delay(50.milliseconds)
         assertTrue(outbox().isEmpty())
+        // But a page loaded again, after a rotation say, is where it was.
+        assertEquals(0.9, model.restoreFraction, 0.0)
     }
 
     @Test
@@ -508,12 +510,12 @@ class ReaderModelTests {
         page.load(contentHeight = 24130)
         assertEquals(12065, page.offset)
         page.scroller.touchDown(500f)
-        page.scroller.touchMoved(400f, now = 0)
-        page.scroller.touchUp(now = 0)
+        page.scroller.touchMoved(400f)
+        page.scroller.touchUp()
 
-        page.scrollBy(-page.offset, now = 1_000)
+        page.scrollBy(-page.offset)
         page.contentHeight = 874
-        page.scroller.willDraw(now = 1_001)
+        page.scroller.willDraw()
         page.runPosted()
         model.leave()
 
@@ -536,20 +538,20 @@ class ReaderModelTests {
         val page = FakePage(model::scrolled) { model.restoreFraction }
         page.load(contentHeight = 24130)
         page.scroller.touchDown(500f)
-        page.scroller.touchMoved(400f, now = 0)
-        page.scrollBy(12065 - page.offset, now = 1)
+        page.scroller.touchMoved(400f)
+        page.scrollBy(12065 - page.offset)
         page.runPosted()
         assertEquals(0.5, model.restoreFraction, 0.0)
 
         // The move to the top, then the news of the renderer's death.
-        page.scrollBy(-page.offset, now = 2)
+        page.scrollBy(-page.offset)
         page.scroller.loadStarted()
         page.runPosted()
         // The reloaded page, with the finger still down.
         page.contentHeight = 672
-        page.scroller.loadFinished(page.scroller.loadCount, now = 3)
-        page.scroller.touchMoved(300f, now = 4)
-        page.scroller.scrolled(now = 5)
+        page.scroller.loadFinished(page.scroller.loadCount)
+        page.scroller.touchMoved(300f)
+        page.scroller.scrolled()
         page.runPosted()
         model.leave()
 
@@ -623,6 +625,19 @@ class ReaderTemplateTests {
     fun theStylesheetAndFontsAreBundled() {
         for (name in listOf("reader.css", "AtkinsonHyperlegibleNext_400Regular.ttf", "Inter_700Bold.ttf")) {
             context.assets.open(name).close()
+        }
+    }
+
+    @Test
+    fun onlyWebMailAndPhoneLinksAreOffered() {
+        for (url in listOf("https://example.com/a", "http://example.com", "mailto:a@b.com?subject=x", "tel:+4420")) {
+            assertEquals(url, ReaderTemplate.linkURL(url).toString())
+        }
+        for (url in listOf(
+            "intent://a#Intent;end", "file:///a", "content://a/b", "javascript:alert(1)", "data:text/html,a", "sms:1",
+            "mailto:", "/a",
+        )) {
+            assertNull(url, ReaderTemplate.linkURL(url))
         }
     }
 

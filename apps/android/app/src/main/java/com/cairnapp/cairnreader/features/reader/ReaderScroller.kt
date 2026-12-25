@@ -8,7 +8,9 @@ import kotlin.math.roundToInt
  * fraction as the content grows until the user scrolls, and tells the user's scrolling from the web
  * view's own. On iOS this is the `Coordinator` in `ArticleWebView.swift`, which can ask the scroll
  * view whether it is tracking, dragging or decelerating; a WebView does not say, so it is worked out
- * here from the touches and the time between scroll events. Main thread only.
+ * here from the input: once the user has set the page moving, its moves are theirs until a finger goes
+ * down, an anchor or another load moves it, or its layout changes. Not until it has been still for a
+ * while: a fling can stall for longer than any pause between two scrolls. Main thread only.
  *
  * @param touchSlop how far a finger moves before it drags.
  * @param restoreFraction the fraction to restore when a page loads (read at each load, so a reload
@@ -43,8 +45,11 @@ class ReaderScroller(
     /** Where the finger went down; null without one, and for one that was down before the load. */
     private var touchDownY: Float? = null
 
-    /** When the page last moved by the user's doing, for as long as it keeps moving. */
-    private var lastMoved: Long? = null
+    /** The user set the page moving, and nothing else has moved it since; see the class. */
+    private var isUserScrolling = false
+
+    /** Counts the layouts, so a reading is not delivered once the layout it was taken from is gone. */
+    private var layoutCount = 0
     private var lastSize: Pair<Int, Int>? = null
 
     /**
@@ -58,16 +63,15 @@ class ReaderScroller(
         hasDragged = false
         isDragging = false
         touchDownY = null
-        lastMoved = null
+        isUserScrolling = false
         lastSize = null
     }
 
     /** The page of [load] and its images have loaded, and the layout has reached the web view. */
-    fun loadFinished(load: Int, now: Long) {
+    fun loadFinished(load: Int) {
         if (load != loadCount) return
         hasLoaded = true
         restore()
-        report(now)
     }
 
     /**
@@ -75,43 +79,52 @@ class ReaderScroller(
      * until the user scrolls. The fraction was measured on the finished layout, so only the last
      * growth puts it in the right place.
      */
-    fun willDraw(now: Long) {
-        val size = geometry().run { viewport to contentHeight }
+    fun willDraw() {
+        val size = size()
         if (size == lastSize) return
         lastSize = size
+        layoutCount += 1
         restore()
-        report(now)
     }
 
-    fun scrolled(now: Long) = report(now)
+    fun scrolled() = report()
+
+    /** A link to an anchor in the page moves it there: not the user's scroll, nor to be undone. */
+    fun anchorJumped() {
+        isUserScrolling = false
+        target = 0.0
+        // The reading of the jump, if it came first.
+        layoutCount += 1
+    }
 
     fun touchDown(y: Float) {
         touchDownY = y
         // The finger stops a fling.
-        lastMoved = null
+        isUserScrolling = false
     }
 
-    fun touchMoved(y: Float, now: Long) {
+    fun touchMoved(y: Float) {
         val start = touchDownY ?: return
         if (isDragging || abs(y - start) <= touchSlop) return
         isDragging = true
-        hasDragged = true
+        willScroll()
         // An article that fits the screen does not move, and dragging it reads it to the end.
-        report(now)
+        report()
     }
 
     /** The finger is lifted, or its touch is cancelled. The page may go on in a fling. */
-    fun touchUp(now: Long) {
+    fun touchUp() {
         touchDownY = null
-        if (!isDragging) return
         isDragging = false
-        lastMoved = now
     }
 
-    /** A mouse wheel, trackpad, key or pinch scrolls the page: the user's scroll, without a drag. */
-    fun willScroll(now: Long) {
+    /**
+     * The user sets the page moving: a drag, a pinch, a mouse wheel, a trackpad, a key or an
+     * accessibility service.
+     */
+    fun willScroll() {
         hasDragged = true
-        lastMoved = now
+        isUserScrolling = true
     }
 
     private fun restore() {
@@ -121,32 +134,21 @@ class ReaderScroller(
     }
 
     /**
-     * Delivers a reading on a later turn of the main loop, unless the page was loaded again or its
-     * renderer died by then: the page moves to the top with its renderer, which is not the reader's
-     * doing.
+     * Delivers a reading on a later turn of the main loop, unless the page was loaded or laid out
+     * again, or its renderer died, by then. A move that comes with a new layout (an image that lands
+     * or goes) is the layout's, not the user's; the next one counts again.
      */
-    private fun report(now: Long) {
+    private fun report() {
         val (offset, viewport, contentHeight) = geometry()
         if (viewport <= 0 || contentHeight <= 0) return
         val scroll = ReaderModel.Scroll(
-            offset.toDouble(), viewport.toDouble(), contentHeight.toDouble(), hasLoaded, isUserScrolling(now),
+            offset.toDouble(), viewport.toDouble(), contentHeight.toDouble(), hasLoaded,
+            isUserScrolling && size() == lastSize,
         )
         val load = loadCount
-        post { if (load == loadCount) onScroll(scroll) }
+        val layout = layoutCount
+        post { if (load == loadCount && layout == layoutCount) onScroll(scroll) }
     }
 
-    /**
-     * Whether a reading at [now] is of the user's scrolling: a drag, or the scroll events that follow
-     * one (or a wheel or key) without a pause.
-     */
-    private fun isUserScrolling(now: Long): Boolean {
-        if (isDragging) return true
-        lastMoved = lastMoved?.takeIf { now - it <= SETTLE_MILLIS }?.let { now }
-        return lastMoved != null
-    }
-
-    companion object {
-        /** A fling reports every frame; after a longer pause a move is the web view's own. */
-        const val SETTLE_MILLIS = 200L
-    }
+    private fun size() = geometry().run { viewport to contentHeight }
 }

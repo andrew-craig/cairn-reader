@@ -7,6 +7,8 @@
     <string name="reader_more">More</string>
     <string name="reader_open">Open in Browser</string>
     <string name="reader_copy_link">Copy Link</string>
+    <string name="reader_open_address">Open</string>
+    <string name="reader_copy_address">Copy</string>
     <string name="reader_report">Report an issue with the article</string>
     <string name="reader_unavailable_offline">Not available offline</string>
     <string name="reader_link_copied">Link copied</string>

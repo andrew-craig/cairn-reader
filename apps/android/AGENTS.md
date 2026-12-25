@@ -62,9 +62,10 @@ An edit to the reader page or fonts changes both apps, so check both. Where iOS 
 | Error and success messages | Snackbars, or a toast when a link is added, where iOS shows alerts. Form errors are inline | Material convention. The toast is because a sheet covers the snackbar |
 | Navigation | Bottom bar, or a rail on wide windows. Back from the root of Feed or You goes to Reads | Material adaptive navigation; system back |
 | Reader actions | In the top app bar, plus "Open in Browser" (a Custom Tab) under More | Material's place for a screen's actions, with an overflow menu for the rest |
-| Reader links | A bottom sheet, not a dialog at the tapped point | Material convention |
+| Reader links | A bottom sheet, not a dialog at the tapped point. A mail address or phone number offers Open and Copy, without Save to Reads; links of any other scheme do nothing | Material convention. Other schemes (`intent:`) can start any app |
 | Reader colours | Only the current theme's colours are written into the page | WebView on Android 10 to 12 never matches `prefers-color-scheme: dark` |
-| Reader scrolling | `ReaderScroller` works out the user's scrolling from touches and timing | WebView does not report dragging or deceleration |
+| Reader scrolling | `ReaderScroller` works out the user's scrolling from touches, wheel, keys and accessibility actions, until the page is moved by something else | WebView does not report dragging or deceleration |
+| Reader loading | The progress indicator stays until the page is drawn, not only until the body is there | A WebView can take seconds to draw its first page |
 | Reader progress | Also saved when the app goes to the background | The process can be killed there without notice |
 | Search | A field in the app bar | Material's search bar opens its results in a window over the tabs |
 | Subscriptions | Unsubscribe is also in the row's Feed/Reads menu; the newsletter address is in a dialog | For people who do not swipe; a dialog is Material's equivalent of the iOS popover |
