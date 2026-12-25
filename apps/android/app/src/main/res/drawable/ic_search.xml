@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From Icons.xcassets/search in apps/ios. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path
+        android:pathData="M221.09 64a157.09,157.09 0 1,0 157.09,157.09A157.1,157.1 0 0,0 221.09,64z"
+        android:strokeColor="@android:color/black"
+        android:strokeWidth="32"
+        android:strokeMiterLimit="10" />
+    <path
+        android:pathData="M338.29 338.29L448 448"
+        android:strokeColor="@android:color/black"
+        android:strokeWidth="32"
+        android:strokeLineCap="round"
+        android:strokeMiterLimit="10" />
+</vector>

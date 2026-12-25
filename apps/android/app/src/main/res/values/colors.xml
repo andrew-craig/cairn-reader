@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from design/tokens/colors.json by `npm run build -w @cairn/tokens`. Do not edit. -->
+<resources>
+    <color name="background">#FDFAF8</color>
+    <color name="brand">#6E2A22</color>
+</resources>

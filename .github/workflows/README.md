@@ -85,6 +85,14 @@ cd apps/ios && bundle install && bundle exec fastlane match appstore --force
 
 CI runs Match read-only, so `beta` fails to sign until this is done.
 
+## Android Workflow
+
+### `android-checks.yml` - Lint, test and build
+
+**Triggers:** pull requests to `main` that touch `apps/android/**` or the reader page and fonts it packages from `apps/ios/CairnReader/Resources`.
+
+Validates the Gradle wrapper, then runs `lintDebug`, `testDebugUnitTest` and `assembleRelease` (R8 shrinking, unsigned) for the native app in `apps/android`. The debug APK is attached to the run as `cairn-reader-debug-apk`, to install on a device; on a failure the lint and test reports are attached as `android-reports`.
+
 ## Mobile (Expo, Android) Workflow
 
 ### `mobile-checks.yml`
