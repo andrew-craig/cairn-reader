@@ -158,8 +158,9 @@ All endpoints below already exist and are the ones the mobile apps use. The web 
 
 - Add flow (`AddLinkModal` + `ReadService.detectURL` / `discoverFeed` / `addURL`):
   - User enters a URL, or a social handle such as `@user@host`.
-  - Optionally call `POST /api/v1/content/detect` (10s timeout) and
-    `POST /api/v1/content/discover-feed` (15s timeout) to classify the URL as a
+  - Optionally call `POST /api/v1/content/detect` (the web app gives up after 10s) and
+    `POST /api/v1/content/discover-feed` (after 15s; the server's own limit is 20s for
+    both) to classify the URL as a
     **page** vs **feed** and surface discovered feeds.
   - Submit via `POST /api/v1/content/user/{userId}` (`addURL`), which returns either
     a saved page (`type: 'page'`) or a created feed subscription (`type: 'feed'`).
