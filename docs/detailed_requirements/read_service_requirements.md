@@ -2,13 +2,13 @@
 
 ## Project Overview
 
-Cairn is a simple read-it-later app (iOS, Android and web) that allows users to read long-form content. This repository contains the backend services responsible for fetching, storing, and serving user-selected content.
+Cairn is a simple read-it-later app (iOS, Android, web, and a KOReader plugin for e-readers) that allows users to read long-form content. This repository contains the backend services responsible for fetching, storing, and serving user-selected content.
 
 The backend consists of modular services built in Go:
 - **Content Service**: Core service responsible for storing and serving content
 - **RSS Fetcher Service**: Lightweight service for fetching and parsing RSS feeds
 - **Email Ingest Service**: Receives forwarded newsletters and delivers them as content (see [Email Ingestion](#email-ingestion))
-- Future fetcher services can be added (web scraper, API integrations, etc.)
+- Future fetcher services can be added (API integrations, etc.)
 
 ## Core Principles
 
@@ -89,9 +89,9 @@ All stored HTML content must be sanitized to prevent security vulnerabilities:
 - **Attribute Filtering**: Remove dangerous attributes like `javascript:` URLs, `data:` URLs, etc.
 
 #### XSS Prevention
-- **Defense in Depth**: Even though content is sanitized at storage, the mobile app should implement Content Security Policy (CSP) when rendering HTML in WebViews
+- **Defense in Depth**: Even though content is sanitized at storage, the native apps should implement Content Security Policy (CSP) when rendering HTML in WebViews
 - **URL Validation**: Validate all URLs (source URLs, image URLs, link hrefs) are well-formed http/https before storage
-- **Output Encoding**: Mobile app must properly encode HTML content when rendering
+- **Output Encoding**: Client apps must properly encode HTML content when rendering
 
 **Note**: Sanitization applies to both:
 - Cleaned HTML from the readability parser
@@ -114,9 +114,10 @@ Deduplication is handled on a **per-fetcher basis** to accommodate different fet
 
 ### Content Retrieval API
 
-Provide REST APIs for the client apps (iOS, Android, web) to:
+Provide REST APIs for the client apps (iOS, Android, web, KOReader plugin) to:
 - Retrieve user's content list with filtering (by status, favorite, date range)
 - Get full content for a specific article
+- Download an article as an EPUB with its images (used by the KOReader plugin)
 - Update user-content metadata (status, scroll position, favorite)
 - Delete content from user's list (hard delete of user-content relationship - content record is kept if other users have it saved)
 - Search user's saved content (basic text matching within title and author fields)
@@ -174,7 +175,7 @@ The system should maintain:
 
 ### Feed Management
 
-- **User Subscriptions**: Individual users can subscribe to RSS feeds via the mobile app API
+- **User Subscriptions**: Individual users can subscribe to RSS feeds from the client apps, through the Content Service. This includes the feeds of social accounts (Mastodon and other ActivityPub servers, Bluesky)
 - **Feed Limit**: Maximum of 100 feeds per user (hard limit - API returns error on attempt to exceed)
 - **Feed Registration**: When a user subscribes to a feed, the system should:
   - Check if the user has reached the 100 feed limit; return error if exceeded. The limit is enforced twice: by `MaxFeedsPerUser` in the service (`fetcher/internal/service/feed_service.go`) and by the `trg_check_feed_limit` trigger on `feed_subscriptions` (fetcher migration `000001`), which guards concurrent inserts
@@ -207,7 +208,7 @@ The system should maintain:
   - After 7 consecutive days of any type of error, automatically disable the feed
   - Disabled feeds remain in the user's feed list with a "disabled" state
   - Users are not notified when feeds are auto-disabled
-  - Users can manually re-enable or unsubscribe from disabled feeds via the API
+  - Disabled feeds can be unsubscribed from in the apps. Re-enabling one is only possible through the Fetcher's internal API; the apps do not offer it
 
 ### Auto-Delivery
 
@@ -470,6 +471,8 @@ CREATE TABLE feeds (
     title TEXT,
     description TEXT,
     site_url TEXT,
+    social_platform TEXT, -- NodeInfo software name or 'bluesky'; NULL for ordinary feeds (migration 000003)
+    social_handle TEXT, -- '@user@host' ('@handle' for Bluesky)
 
     -- Polling management
     polling_tier VARCHAR(20) NOT NULL DEFAULT 'active', -- 'active', 'moderate', 'quiet'
@@ -723,8 +726,7 @@ The initial implementation is considered successful when:
 Potential additions for future iterations:
 
 ### Content Features
-- Additional fetcher services (web scraper, Pocket import)
-- Offline content caching
+- Additional fetcher services (Pocket import)
 - Reading time estimation
 - Full-text search with PostgreSQL FTS or external search engine
 
@@ -736,7 +738,6 @@ Potential additions for future iterations:
 - Content sharing between users
 
 ### Technical Improvements
-- Tiered feed polling (more frequent for active feeds, less for inactive)
 - Image downloading and CDN hosting
 - Content archiving (snapshot at save time)
 - Rate limiting and abuse prevention
@@ -779,7 +780,7 @@ Potential additions for future iterations:
   - Maximum feeds per request: 10
   - Maximum search query length: 500 characters
 - Content Security Policy recommendations
-  - Return recommended CSP headers in API documentation for mobile WebView rendering
+  - Return recommended CSP headers in API documentation for WebView rendering
   - Suggested policy: `default-src 'self'; img-src https: data:; style-src 'unsafe-inline'`
   - Document CSP best practices for rendering stored HTML content
 

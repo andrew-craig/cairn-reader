@@ -9,6 +9,7 @@ Cairn is a monorepo containing:
 - **Android App**: native Kotlin/Jetpack Compose application (`apps/android`), not released yet
 - **Web App**: React/Vite browser client with the same Feed, Reads and You structure
 - **KOReader Plugin**: Lua plugin for reading articles offline on e-readers, see [apps/koreader/README.md](apps/koreader/README.md)
+- **Marketing Site**: Astro site for the hosted service (`apps/site`), not part of selfhost
 - **Backend Services**: Go microservices for content management and ingestion
 - **Infrastructure**: Docker configuration and deployment scripts
 
@@ -21,7 +22,7 @@ Cairn is a monorepo containing:
 - 🔗 Open articles in browser
 - 📤 Share articles
 - 🌓 Dark mode support
-- 💾 Offline reading for Reads articles (on-device SQLite)
+- 💾 Offline reading for Reads articles (on-device SQLite in the iOS and Android apps, EPUB files in the KOReader plugin)
 
 ### Backend Features
 
@@ -42,6 +43,12 @@ Cairn is a monorepo containing:
 - **Language**: Swift 6, SwiftUI (iOS 26 minimum)
 - **Storage**: SQLite through GRDB
 
+### Web App
+- **Language**: TypeScript, React with Vite
+
+### KOReader Plugin
+- **Language**: Lua (LuaJIT), on KOReader 2024.11 or later
+
 ### Backend Services
 - **Language**: Go 1.25+
 - **Database**: PostgreSQL
@@ -58,6 +65,7 @@ cairn/
 │   ├── android/             # Native Kotlin/Compose Android app
 │   ├── web/                 # React (Vite) web app
 │   ├── koreader/            # KOReader plugin (Lua) for e-readers
+│   ├── site/                # Marketing site (Astro) for the hosted service
 │   └── shared/              # @cairn/shared: API config layer, auth and types used by web
 │
 ├── services/
@@ -75,6 +83,7 @@ cairn/
 │
 ├── cmd/selfhost/            # Single-process selfhost binary
 ├── pkg/                     # Go packages shared across services (auth, middleware, config, ...)
+├── design/tokens/           # Color palette shared by the web, iOS and Android apps
 ├── docs/                    # Architecture, deployment, testing and configuration docs
 └── infrastructure/
     └── docker/              # dev, prod and selfhost Docker configurations
@@ -84,12 +93,13 @@ cairn/
 
 ### Prerequisites
 
-- Node.js (v16 or later)
-- npm or yarn
+- Node.js 22.12+ with npm (for the web app)
 - Xcode 26 (for the iOS app, on macOS)
+- JDK 21 and the Android SDK (for the Android app)
+- LuaJIT, luacheck and busted (for the KOReader plugin)
 - Go 1.25+ (for backend services)
 - Docker & Docker Compose (for running backend services)
-- PostgreSQL 14+ (if running services locally without Docker)
+- PostgreSQL 15+ (if running services locally without Docker)
 
 ### Environment Configuration
 
@@ -146,6 +156,17 @@ cd apps/android
 
 See [apps/android/CLAUDE.md](apps/android/CLAUDE.md) for layout, build and test instructions.
 
+### KOReader Plugin Development
+
+The plugin lives in `apps/koreader/cairn.koplugin`:
+
+```bash
+cd apps/koreader
+luacheck . && busted
+```
+
+See [apps/koreader/CLAUDE.md](apps/koreader/CLAUDE.md) for installing the tools and running the plugin in KOReader.
+
 ### Backend Services Development
 
 #### Running All Services with Docker (Recommended)
@@ -188,11 +209,11 @@ See the [User Service README](services/users/README.md) for detailed documentati
 
 ## App Screens
 
-The native apps have one folder per screen, in `apps/ios/CairnReader/Features` and `apps/android/app/src/main/java/com/cairnapp/cairnreader/features`. Three tabs hold everything: **Feed | Reads | You**.
+The web app has the same structure (see [apps/web/CLAUDE.md](apps/web/CLAUDE.md)); the KOReader plugin covers unread Reads articles only. The native apps have one folder per screen, in `apps/ios/CairnReader/Features` and `apps/android/app/src/main/java/com/cairnapp/cairnreader/features`. Three tabs hold everything: **Feed | Reads | You**.
 
 ### Tabs
 - **Feed**: skim list of items from sources routed to Feed. Online-only; non-favorited items expire after 30 days.
-- **Reads**: items from sources routed to Reads, plus directly saved links. Offline-readable, with search and reading progress.
+- **Reads**: items from sources routed to Reads, plus directly saved links. With search and reading progress; offline-readable in the native apps.
 - **You**: profile hub with subscription and bookmark counts and links to the screens below.
 
 ### Other screens
@@ -209,11 +230,11 @@ The web app's `Article` type and its auth and Read service API types are defined
 
 ## Theme
 
-The apps support both light and dark modes, automatically following the system preference. Colors come from one source, `design/tokens/colors.json`, see [design/tokens/README.md](design/tokens/README.md). The Android app's theme is in `Theme.kt` (`apps/android`, package `app`).
+The iOS, Android and web apps support both light and dark modes, automatically following the system preference. Colors come from one source, `design/tokens/colors.json`, see [design/tokens/README.md](design/tokens/README.md). The Android app's theme is in `Theme.kt` (`apps/android`, package `app`).
 
 ## Architecture
 
-Cairn follows a microservices architecture: the iOS, Android and web clients call the User Service (auth) and the Read services over REST, and each service owns its own logical database in a single PostgreSQL instance. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for diagrams, ports and data flows.
+Cairn follows a microservices architecture: the iOS, Android, web and KOReader clients call the User Service (auth) and the Read services over REST, and each service owns its own logical database in a single PostgreSQL instance. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for diagrams, ports and data flows.
 
 ### Service Communication
 - All services expose REST APIs; services never access each other's databases
@@ -225,6 +246,7 @@ Cairn follows a microservices architecture: the iOS, Android and web clients cal
 ### Web App Development
 
 ```bash
+npm ci               # once, from the repo root (npm workspaces)
 cd apps/web
 npm run dev          # Vite dev server
 npm test             # Vitest
@@ -237,20 +259,22 @@ npm test             # Vitest
 ```bash
 # User service
 cd services/users
-go test ./...
+make test                    # Run unit tests
+make test-coverage           # Generate coverage report
+make test-integration        # Run integration tests (needs Docker)
 
 # Read service
 cd services/read
-make test                    # Run all tests
-make test-coverage           # Generate coverage report
-make test-integration        # Run integration tests
+make test                    # Run all unit tests
 ```
+
+For the read service's integration tests, see [docs/TESTING.md](docs/TESTING.md).
 
 #### Running with Live Reload
 
 ```bash
 # Install air for live reloading
-go install github.com/cosmtrek/air@latest
+go install github.com/air-verse/air@latest
 
 # Run with air in each service directory
 cd services/users

@@ -2,7 +2,7 @@
 
 ## Product Overview
 
-Cairn is a read-it-later application (mobile and web) that helps users read long-form content. Content lands in one of two lists:
+Cairn is a read-it-later application (iOS, Android, web, and a KOReader plugin for e-readers) that helps users read long-form content. Content lands in one of two lists:
 
 1. **Feed**: a list to skim. Items are temporary
 2. **Reads**: a personal reading library of content to read or triage
@@ -28,9 +28,9 @@ Reading progress saved and synced
 - **Reading Status**: Articles can be unread, reading, completed, or archived. Statuses will be synced across devices
 - **Scroll Position**: Reading position automatically saved
   - Resume reading on any device
-  - Character-based position for consistent experience across screen sizes
+  - Stored as a fraction of the article's length, for a consistent position across screen sizes
 - **Favorites**: Star articles for quick access. Favorites synced across devices
-- **Offline availability** (mobile only — shipped): saved content is stored on device (SQLite) for access offline. Reading-status, favorite, scroll-position, and archive changes made offline are queued and synced when the connection is restored
+- **Offline availability** (native apps — shipped; the KOReader plugin reads offline from EPUB files, see `apps/koreader/README.md`): saved content is stored on device (SQLite) for access offline. Reading-status, favorite, scroll-position, and archive changes made offline are queued and synced when the connection is restored
   - Non-goals: web/PWA offline access (out of scope for the web app, see `docs/detailed_requirements/web_app_requirements.md`); image caching for offline viewing (tracked separately as image hosting/optimization); backend delta-sync or ETag support; server-side conflict resolution — v1 sync is last-write-wins; manual per-article "download for offline" control (article bodies are prefetched automatically, not user-triggered)
 
 
@@ -61,6 +61,7 @@ Opening an article will the app's reading experience (see above)
 - **Subscribe to Feeds**: Add any RSS feed via URL
 - **Auto-Delivery**: New articles automatically appear in reading list
   - service silently and automatically retries on fetch failures
+- **Social accounts**: Mastodon and other fediverse accounts, and Bluesky accounts, can be followed by handle or profile URL. They are feeds, listed on a Social page of their own
 - Manage feeds:
   - View all subscribed feeds
   - Unsubscribe from feeds
@@ -94,7 +95,7 @@ See `services/read/email/CLAUDE.md` for the pipeline.
 
 #### 2.6 Feed and Reads Lists
 - Every saved item is in exactly one list: **Feed** (skim) or **Reads** (read or triage)
-- The user picks the list per source (RSS subscription or email sender), on the RSS and Newsletters pages and when adding a feed
+- The user picks the list per source (RSS subscription or email sender), on the RSS, Social and Newsletters pages and when adding a feed
 - A source with no choice delivers to Reads: this is the default for new RSS subscriptions and new email senders
 - Links the user saves directly always go to Reads
 - Changing a source's list affects new items only; existing items stay where they are
@@ -178,7 +179,7 @@ The following features are **not** included in the initial release:
 - Related article suggestions
 - Reading time estimates
 - Content archiving (snapshot articles at save time)
-- Multiple content sources (web scraper, email forwarding, Pocket import)
+- More content sources (Pocket import)
 - Export to various formats (Markdown, PDF)
 
 ### User Features
@@ -195,7 +196,6 @@ The following features are **not** included in the initial release:
 - Feed discovery engine
 
 ### Mobile Features
-- Dark mode reading
 - Text-to-speech
 - Adjustable fonts and spacing
 - Reader themes
@@ -216,11 +216,14 @@ The following features are **not** included in the initial release:
 
 ## Platform Requirements
 
-### Mobile App
+### Mobile Apps
 - iOS (native Swift/SwiftUI, `apps/ios`)
 - Android (native Kotlin/Compose, `apps/android`; not released yet)
 - Responsive to various screen sizes
 - Works on tablets and phones
+
+### KOReader Plugin
+- E-readers running KOReader (Lua, `apps/koreader`): downloads unread Reads articles as EPUB files and syncs finished, favourite and archive changes back. See `apps/koreader/README.md`
 
 ### Web App
 - Browser client (React/Vite) with the same Feed, Reads and You structure. See `docs/detailed_requirements/web_app_requirements.md`
@@ -260,8 +263,8 @@ The following features are **not** included in the initial release:
 ## Accessibility
 
 - Readable content formatting
-- Adjustable text sizes (future)
-- Dark mode support (future)
+- Text size follows the system setting in the native apps; in-app adjustment is a future enhancement
+- Dark mode follows the system setting
 - Screen reader compatibility (future)
 - Keyboard navigation (web, future)
 
@@ -283,6 +286,6 @@ The following features are **not** included in the initial release:
 
 1. Should there be a limit on how many articles can be saved?
 2. Should feeds be shareable between users?
-3. Should users be able to report problematic content?
+3. ~~Should users be able to report problematic content?~~ Resolved: users can report an article that was extracted badly
 
 Removed: Explore-related questions (see `docs/archive/explore_product_requirements.md`).

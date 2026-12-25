@@ -86,7 +86,7 @@ The selfhost single-container build (`infrastructure/docker/selfhost/`) runs eve
 
 ## iOS App
 
-The iOS App (`apps/ios`) is a native Swift/SwiftUI client and the only iOS build (bundle id `com.cairnapp.cairnreader`). It is built from system components (`TabView`, `NavigationStack`, `List`, `.searchable`, `.swipeActions`, sheets and forms).
+The iOS App (`apps/ios`) is a native Swift/SwiftUI client and the only iOS build (bundle id `com.cairnapp.cairnreader`). It is built from system components (`TabView`, `NavigationStack`, `List`, `.swipeActions`, sheets and forms).
 
 **Technology Stack**:
 - Swift 6, SwiftUI, iOS 26 minimum (iPhone and iPad)
@@ -124,12 +124,12 @@ Both native apps work this way. Reads articles are readable with no network conn
 
 ## Web App
 
-The Web App is a React (Vite) browser client offering the same core reading experience as the mobile app — a Feed and a Reads list, RSS/newsletter subscriptions, and saved links — served as a single-page application, typically same-origin with the backend it talks to.
+The Web App is a React (Vite) browser client offering the same core reading experience as the native apps — a Feed and a Reads list, RSS, social and newsletter subscriptions, and saved links — served as a single-page application, typically same-origin with the backend it talks to.
 
 ### Service Purpose and Responsibilities
 
 **Core Responsibilities**:
-- Route-based navigation across Feed, Reads, and You (account/rss/newsletters/bookmarks/about), guarded by a `RequireAuth` route wrapper
+- Route-based navigation across Feed, Reads, and You (account/rss/social/newsletters/bookmarks/about), guarded by a `RequireAuth` route wrapper
 - Email/password authentication only — browsers have no device identifier, so device-ID login (mobile-only) isn't offered
 - A service layer: `AuthService` comes from `@cairn/shared`; `ReadService` and `SystemService` live in `apps/web/src/services`, with a `localStorage` adapter (`storage.ts`)
 - Session persistence via `localStorage`, with proactive token refresh and a single 401-retry choke point (`fetchWithAuth`)
@@ -155,7 +155,7 @@ flowchart TB
             AppLayout["AppLayout<br/>(Sidebar / BottomNav)"]
             Feed["/feed, /feed/:id"]
             Reads["/reads, /reads/:id"]
-            You["/you, /you/account, /you/rss,<br/>/you/newsletters, /you/bookmarks,<br/>/you/about"]
+            You["/you, /you/account, /you/rss,<br/>/you/social, /you/newsletters, /you/bookmarks,<br/>/you/about"]
         end
 
         AuthCtx["AuthContext<br/>(user, isAuthenticated, login, logout)"]
@@ -215,7 +215,7 @@ flowchart TB
 - Tokens (`access_token`, `refresh_token`, `expires_at`, `user`) are cached both in static class fields and `localStorage`, so any tab reload rehydrates the session via `AuthService.initialize()`.
 - `AuthService.fetchWithAuth()` is the single choke point every authenticated service call goes through: it proactively refreshes a token expiring within 5 minutes, and reactively retries once on an HTTP 401 before giving up and clearing the session.
 - `AuthContext` wraps the router, exposes `{ user, isAuthenticated, isLoading, login, logout }`, and subscribes to `AuthService.onAuthStateChange` so a token wipe triggered deep inside a service call (e.g. a failed refresh) is reflected in the UI and redirects to `/login` via the `RequireAuth` route guard.
-- Unlike the mobile app, the web app does not expose a runtime UI to change the backend URL — only mobile has that.
+- Unlike the native apps and the KOReader plugin, the web app has no runtime UI to change the backend URL.
 
 ### API Client Layer
 
@@ -259,8 +259,9 @@ The User Service is responsible for managing user access to the Cairn platform, 
 ```mermaid
 flowchart TD
     subgraph Clients["Client Applications"]
-        MobileApp["Mobile App"]
+        MobileApp["iOS and Android Apps"]
         WebApp["Web App"]
+        KOReaderPlugin["KOReader Plugin"]
     end
 
     subgraph US["User Service (PORT=8080 in container, dev host :8082)"]
@@ -283,6 +284,7 @@ flowchart TD
     OtherSvcs["Read services<br/>(validate JWTs independently)"]
 
     MobileApp -- HTTPS --> Router
+    KOReaderPlugin -- HTTPS --> Router
     WebApp -- HTTPS --> Router
     Router --> RateLimiter --> AuthHandler
     Router --> AuthMW --> UserHandler
@@ -537,7 +539,7 @@ CREATE INDEX idx_users_created_at ON users(created_at);
 **Key Fields**:
 - `id`: Primary UUID identifier
 - `email` / `password_hash`: NULL together for mobile-only accounts
-- `expo_device_id`: the device's ID (Android ID or iOS `identifierForVendor`; the column name predates the native iOS app); NULL for email-only accounts
+- `expo_device_id`: the device's ID (Android ID or iOS `identifierForVendor`; the column name predates the native apps); NULL for email-only accounts
 - `failed_login_attempts` / `locked_until` / `last_failed_login_at`: back the account-lockout policy (locks after 5 consecutive failures, 15-minute lockout by default)
 
 #### Refresh Tokens Table
@@ -624,7 +626,7 @@ The Read Service is a microservices-based read-it-later backend system designed 
 
 ```mermaid
 flowchart TB
-    Mobile["Mobile / Web App"] -->|"REST /api/v1/content/*"| CS
+    Clients["iOS, Android and Web Apps,<br/>KOReader Plugin"] -->|"REST /api/v1/content/*"| CS
     CS -->|"internal API key<br/>/api/v1/source/rss/*"| RSS
 
     subgraph ReadService["Read Service"]
@@ -659,6 +661,7 @@ Ingest uses, so Content Service treats both producers identically.
 - Store cleaned and sanitized article content
 - Manage user-content relationships (one content → many users)
 - Provide CRUD operations for content
+- Export an article as an EPUB with its images (used by the KOReader plugin)
 - Implement full-text search across user's content
 - Support bulk operations for RSS Fetcher and Email Ingest integration
 - Handle content deduplication (RSS: by content hash + feed; everything else: by content hash + URL)
@@ -687,6 +690,7 @@ POST   /api/v1/content/user/{user_id}                       # Add URL to user's 
 GET    /api/v1/content/user/{user_id}/count                  # Count contents (?list=...)  (JWT)
 GET    /api/v1/content/user/{user_id}/search                 # Full-text search (?list=...) (JWT)
 GET    /api/v1/content/user/{user_id}/{content_id}            # Get single item (full HTML) (JWT)
+GET    /api/v1/content/user/{user_id}/{content_id}/epub        # Download as EPUB            (JWT)
 PATCH  /api/v1/content/user/{user_id}/{content_id}            # Update status/favorite/scroll/list (JWT)
 DELETE /api/v1/content/user/{user_id}/{content_id}            # Remove from user's list      (JWT)
 PUT    /api/v1/content/user/{user_id}/{content_id}/feedback    # Report an extraction problem (JWT)
@@ -723,7 +727,7 @@ daily cleanup job (before it reclaims content orphaned for 90+ days).
 **Purpose**: Manage RSS feed subscriptions and deliver content to users
 
 **Core Responsibilities**:
-- Subscribe/unsubscribe users to RSS feeds
+- Subscribe/unsubscribe users to RSS feeds, including the feeds of social accounts (Mastodon and other ActivityPub servers, Bluesky)
 - Poll feeds using intelligent tiered strategy
 - Extract full article content from feed items
 - Detect content updates via HTTP caching headers
@@ -867,6 +871,8 @@ CREATE TABLE feeds (
     title TEXT,
     description TEXT,
     site_url TEXT,
+    social_platform TEXT,                    -- NodeInfo software name or 'bluesky'; NULL for ordinary feeds
+    social_handle TEXT,                      -- '@user@host' ('@handle' for Bluesky)
     polling_tier TEXT NOT NULL DEFAULT 'active' CHECK (polling_tier IN ('active', 'moderate', 'quiet')),
     status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disabled')),
     last_fetched_at TIMESTAMP WITH TIME ZONE,
@@ -1042,7 +1048,7 @@ After 6 retries: Mark as failed
    │
 6. Validate Size (max 5MB, hardcoded constant)
    │
-7. Check for Duplicates (content_hash + source_feed_id, RSS content only)
+7. Check for Duplicates (content_hash + source_feed_id for RSS, content_hash + original_url otherwise)
    │ ├─ If exists → Return existing content
    │ └─ If new → Store in database
    │
@@ -1334,7 +1340,7 @@ All services use connection pooling:
 ```go
 db.SetMaxOpenConns(25)
 db.SetMaxIdleConns(5)
-db.SetConnMaxLifetime(5 * time.Minute)
+db.SetConnMaxLifetime(30 * time.Minute)
 ```
 
 ### Pagination

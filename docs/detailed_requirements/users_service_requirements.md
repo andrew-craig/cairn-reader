@@ -4,7 +4,7 @@
 
 Cairn is a read-it-later service that helps users read their longform content.
 
-Cairn is implemented as a native iOS app (Swift/SwiftUI), a native Android app (Kotlin/Compose), a React/Vite web app, and a modular backend implemented in Go.
+Cairn is implemented as a native iOS app (Swift/SwiftUI), a native Android app (Kotlin/Compose), a React/Vite web app, a KOReader plugin for e-readers (Lua), and a modular backend implemented in Go.
 
 The Cairn User Service is responsible for managing users access to the service, and managing their user account. It implements stateless JWT authentication with refresh token capability.
 
@@ -26,10 +26,13 @@ Authentication
 * POST /api/v1/auth/refresh - Exchange valid refresh token for new access token
 * POST /api/v1/auth/logout - Revoke specific refresh token
 * POST /api/v1/auth/logout-all - Revoke all refresh tokens for a user
+* POST /api/v1/auth/resend-verification - Resend the email verification message (authenticated)
+* POST / GET /api/v1/auth/verify-email - Verify an email address with a token
 
 User Management
 * GET /api/v1/user/{id} - Retrieve user profile (authenticated)
 * PATCH /api/v1/user/{id} - Update user profile (authenticated)
+* PUT /api/v1/user/{id}/password - Change password (authenticated)
 * POST /api/v1/user/{id}/upgrade - Add email and password to mobile-only account (authenticated)
 * DELETE /api/v1/user/{id} - Delete user account (authenticated)
 
@@ -84,12 +87,11 @@ Token Security
 * JWT signed with RS256 private key (minimum 2048-bit RSA key)
 * Public key distributed to other services for stateless validation
 * Refresh tokens hashed before database storage (SHA-256 or bcrypt)
-* Refresh token reuse detection - revoke all user tokens on suspected compromise
+* Refresh token reuse detection - revoke the token family on suspected compromise
 * Token family tracking for multi-device support
 
 Transport Security
 * All endpoints require HTTPS in production
-* Refresh tokens transmitted via httpOnly, secure cookies where possible
 * Rate limiting on authentication endpoints to prevent brute force (default 10 requests per minute per client IP)
 
 ## Mobile User Support
@@ -186,7 +188,6 @@ Future Considerations
 * Multi-factor authentication (MFA)
 * Email verification workflow (token generation/consumption and `email_verified` exist; no email is sent yet)
 * Password reset functionality — beta prerequisite, tracked in Linear AND-64
-* Account lockout after failed attempts
 * Remember device functionality​​​​​​​​​​​​​​​​
 
 
