@@ -19,13 +19,8 @@ describe('isPartiallyRead', () => {
     expect(isPartiallyRead({ ...base, scrollPosition: 0 })).toBe(false);
   });
 
-  it('is true with progress between 0 and 1 from either field', () => {
+  it('is true with progress between 0 and 1', () => {
     expect(isPartiallyRead({ ...base, scrollPosition: 0.4 })).toBe(true);
-    expect(isPartiallyRead({ ...base, scrollFraction: 0.4 })).toBe(true);
-  });
-
-  it('prefers the local scrollFraction over the server scrollPosition', () => {
-    expect(isPartiallyRead({ ...base, scrollFraction: 0, scrollPosition: 0.4 })).toBe(false);
   });
 
   it('ignores legacy pixel offsets', () => {

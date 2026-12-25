@@ -59,7 +59,7 @@ echo $GITHUB_TOKEN | docker login ghcr.io -u <username> --password-stdin
 
 ## iOS Workflows
 
-iOS ships only from the native app in `apps/ios`. The Expo app in `apps/mobile` is Android-only and has no release workflow.
+iOS ships only from the native app in `apps/ios`.
 
 ### `ios-checks.yml` - Build and test
 
@@ -74,7 +74,7 @@ Builds `CairnReader.xcodeproj` and runs its tests on an iOS 26 simulator (`macos
 - Automatic: push a tag like `ios-v1.1.0`
 
 **What it does:**
-- Runs `bundle exec fastlane beta` in `apps/ios` (no Node, `expo prebuild` or CocoaPods)
+- Runs `bundle exec fastlane beta` in `apps/ios`
 - Downloads signing certificates and profiles via Fastlane Match (read-only)
 - Builds `CairnReader.xcodeproj`, build number = latest TestFlight + 1
 - Uploads to TestFlight
@@ -96,14 +96,6 @@ CI runs Match read-only, so `beta` fails to sign until this is done.
 **Triggers:** pull requests to `main` that touch `apps/android/**` or the reader page and fonts it packages from `apps/ios/CairnReader/Resources`.
 
 Validates the Gradle wrapper, then runs `lintDebug`, `testDebugUnitTest` and `assembleRelease` (R8 shrinking, unsigned) for the native app in `apps/android`. The debug APK is attached to the run as `cairn-reader-debug-apk`, to install on a device; on a failure the lint and test reports are attached as `android-reports`.
-
-## Mobile (Expo, Android) Workflow
-
-### `mobile-checks.yml`
-
-**Triggers:** pull requests to `main` that touch `apps/mobile/**`, `apps/shared/**` or the root npm manifests.
-
-Runs TypeScript, ESLint, Jest, knip and an Android Metro bundle export (`expo export --platform android`).
 
 ## Related Documentation
 

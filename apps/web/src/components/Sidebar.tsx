@@ -33,8 +33,7 @@ const YOU_ITEMS: Array<{ to: string; label: string; countKey?: keyof YouCounts }
   { to: '/you/about', label: 'About' },
 ];
 
-// Outline SVG icons ported from apps/mobile/src/components/icons/
-// viewBox "0 0 24 24", stroke="currentColor", fill="none"
+// Outline SVG icons: viewBox "0 0 24 24", stroke="currentColor", fill="none"
 
 function ProfileIcon() {
   return (

@@ -7,7 +7,6 @@ A modern read-it-later application with native iOS and Android apps, a React web
 Cairn is a monorepo containing:
 - **iOS App**: native Swift/SwiftUI application (`apps/ios`)
 - **Android App**: native Kotlin/Jetpack Compose application (`apps/android`), not released yet
-- **React Native App**: the previous Android client (`apps/mobile`, Expo), kept until the native app replaces it
 - **Web App**: React/Vite browser client with the same Feed, Reads and You structure
 - **KOReader Plugin**: Lua plugin for reading articles offline on e-readers, see [apps/koreader/README.md](apps/koreader/README.md)
 - **Backend Services**: Go microservices for content management and ingestion
@@ -57,10 +56,9 @@ cairn/
 ├── apps/
 │   ├── ios/                 # Native Swift/SwiftUI iOS app
 │   ├── android/             # Native Kotlin/Compose Android app
-│   ├── mobile/              # Previous Android app (React Native, Expo)
 │   ├── web/                 # React (Vite) web app
 │   ├── koreader/            # KOReader plugin (Lua) for e-readers
-│   └── shared/              # @cairn/shared: API config layer and types used by mobile and web
+│   └── shared/              # @cairn/shared: API config layer, auth and types used by web
 │
 ├── services/
 │   ├── read/                # Read Service (Go module with several binaries)
@@ -148,38 +146,6 @@ cd apps/android
 
 See [apps/android/CLAUDE.md](apps/android/CLAUDE.md) for layout, build and test instructions.
 
-### React Native App Development
-
-1. Navigate to the mobile app directory:
-
-```bash
-cd apps/mobile
-```
-
-2. Install dependencies:
-
-```bash
-npm install
-```
-
-3. Start the development server:
-
-```bash
-npm start
-```
-
-4. Run on Android emulator:
-
-```bash
-npm run android
-```
-
-#### Using Expo Go
-
-1. Install Expo Go on your Android device
-2. Run `npm start` to start the development server
-3. Scan the QR code with the Expo Go app
-
 ### Backend Services Development
 
 #### Running All Services with Docker (Recommended)
@@ -222,28 +188,28 @@ See the [User Service README](services/users/README.md) for detailed documentati
 
 ## App Screens
 
-The native apps have one folder per screen, in `apps/ios/CairnReader/Features` and `apps/android/app/src/main/java/com/cairnapp/cairnreader/features`. The rest of this section names the React Native app's screens; the structure is the same. Its navigation lives in `apps/mobile/src/navigation`: a root stack (`RootNavigator`) wrapping a bottom tab navigator (`TabNavigator`) with three tabs, **Feed | Reads | You**. Screens are in `apps/mobile/src/screens`.
+The native apps have one folder per screen, in `apps/ios/CairnReader/Features` and `apps/android/app/src/main/java/com/cairnapp/cairnreader/features`. Three tabs hold everything: **Feed | Reads | You**.
 
 ### Tabs
-- **Feed** (`FeedScreen`): skim list of items from sources routed to Feed. Online-only; non-favorited items expire after 30 days.
-- **Reads** (`ReadsScreen`): items from sources routed to Reads, plus directly saved links. Offline-readable, with search and reading progress.
-- **You** (`YouScreen`): profile hub with subscription and bookmark counts and links to the screens below.
+- **Feed**: skim list of items from sources routed to Feed. Online-only; non-favorited items expire after 30 days.
+- **Reads**: items from sources routed to Reads, plus directly saved links. Offline-readable, with search and reading progress.
+- **You**: profile hub with subscription and bookmark counts and links to the screens below.
 
-### Stack screens
-- **ArticleDetail** (`ReadArticleDetailScreen`): the reader, shared by Feed and Reads. Favorite and Next actions; "Save to Reads" for Feed items, Archive for Reads items.
-- **AddArticle** (`AddArticleScreen`): save an article by URL.
-- **Bookmarks** (`BookmarksScreen`): favorited articles.
-- **RSS** and **Newsletters** (`RssScreen`, `NewslettersScreen`): subscriptions, with a per-source Feed/Reads toggle.
-- **Account** (`AccountScreen`) and **About** (`AboutScreen`): account settings and app/server versions.
-- **Login** (`LoginScreen`): shown instead of the stack when signed out.
+### Other screens
+- **Reader**: shared by Feed and Reads. "Save to Reads" for Feed items, Archive for Reads items.
+- **Add link**: save an article or subscribe to a feed by URL.
+- **Bookmarks**: favorited articles.
+- **RSS**, **Social** and **Newsletters**: subscriptions, with a per-source Feed/Reads toggle.
+- **Account** and **About**: account settings and app/server versions.
+- **Login**: shown instead of the tabs when signed out.
 
 ## Data Model
 
-The `Article` type, along with the auth and Read service API types, is shared by the React Native and web clients and defined in `apps/shared/src/types` (`article.ts`, `auth.ts`, `read.ts`, exported from `@cairn/shared`).
+The web app's `Article` type and its auth and Read service API types are defined in `apps/shared/src/types` (`article.ts`, `auth.ts`, `read.ts`, exported from `@cairn/shared`). The native apps define their own in `apps/ios/CairnReader/Models` and the `models` package of `apps/android`.
 
 ## Theme
 
-The apps support both light and dark modes, automatically following the system preference. Colors come from one source, `design/tokens/colors.json`, see [design/tokens/README.md](design/tokens/README.md). The Android app's theme is in `Theme.kt` (`apps/android`, package `app`) and the React Native app's in `apps/mobile/src/constants/theme.ts`.
+The apps support both light and dark modes, automatically following the system preference. Colors come from one source, `design/tokens/colors.json`, see [design/tokens/README.md](design/tokens/README.md). The Android app's theme is in `Theme.kt` (`apps/android`, package `app`).
 
 ## Architecture
 
@@ -262,22 +228,6 @@ Cairn follows a microservices architecture: the iOS, Android and web clients cal
 cd apps/web
 npm run dev          # Vite dev server
 npm test             # Vitest
-```
-
-### React Native App Development
-
-#### Type Checking
-
-```bash
-cd apps/mobile
-npm run type-check
-```
-
-#### Linting
-
-```bash
-cd apps/mobile
-npm run lint
 ```
 
 ### Backend Services Development

@@ -12,10 +12,6 @@ docs/
 !**/README.md
 
 # Mobile apps (not needed for backend services)
-apps/mobile/node_modules
-apps/mobile/.expo
-apps/mobile/.expo-shared
-apps/mobile/dist
 apps/android/.gradle
 apps/android/.kotlin
 

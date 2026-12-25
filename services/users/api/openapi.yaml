@@ -7,7 +7,7 @@ info:
 
     ## Features
     - Email/password authentication
-    - Mobile device authentication (Expo device ID)
+    - Mobile device authentication (device ID)
     - JWT-based stateless authentication with RS256 signing
     - Refresh token management with automatic rotation
     - Account upgrade from mobile-only to hybrid (email + device)
@@ -23,7 +23,7 @@ info:
     and the `/api/v1` HTTPS note below).
 
     ## Account Types
-    - **Mobile-only**: Created with Expo device ID, can only authenticate with device
+    - **Mobile-only**: Created with device ID, can only authenticate with device
     - **Email-only**: Created with email/password, can only authenticate with credentials
     - **Hybrid**: Upgraded from mobile-only, can authenticate with email/password (device login disabled)
 
@@ -213,7 +213,7 @@ paths:
         - Authentication
       summary: Register with mobile device ID
       description: |
-        Creates a new mobile-only account using Expo device ID. The device ID is stored as a credential and is never returned.
+        Creates a new mobile-only account using device ID. The device ID is stored as a credential and is never returned.
         Device info and IP address are extracted from request headers.
       operationId: registerMobile
       requestBody:
@@ -225,7 +225,7 @@ paths:
               properties:
                 expo_device_id:
                   type: string
-                  description: Expo Application Installation ID
+                  description: Device ID (Android `ANDROID_ID` or iOS `identifierForVendor`)
                   example: XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX
               required:
                 - expo_device_id
@@ -335,7 +335,7 @@ paths:
         - Authentication
       summary: Login with mobile device ID
       description: |
-        Authenticates a mobile-only user with Expo device ID.
+        Authenticates a mobile-only user with device ID.
         Note: Hybrid accounts cannot use device login.
       operationId: loginMobile
       requestBody:
@@ -347,7 +347,7 @@ paths:
               properties:
                 expo_device_id:
                   type: string
-                  description: Expo Application Installation ID
+                  description: Device ID (Android `ANDROID_ID` or iOS `identifierForVendor`)
                   example: XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX
               required:
                 - expo_device_id

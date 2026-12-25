@@ -1,8 +1,5 @@
-// Web Read service. Ports the subset of apps/mobile/src/services/read.ts needed
-// so far — the reading list (listUserContents + transformToArticle) and the
-// sidebar You-section counts (bookmarks total and subscription split). Built on
-// AuthService.fetchWithAuth (proactive refresh + 401 retry), mirroring mobile.
-// Later tasks extend this with search and add-link methods.
+// Web Read service, built on AuthService.fetchWithAuth (proactive refresh + 401
+// retry).
 import {
   type Article,
   type AddURLRequest,
@@ -63,7 +60,7 @@ export class ReadService {
    * Transform a backend UserContentResponse (summary) into the UI Article shape.
    * Summary responses omit cleaned_html, so the returned Article has
    * content=undefined; use getUserContent/transformDetailToArticle to fill in
-   * the HTML body. Mirrors apps/mobile/src/services/read.ts.
+   * the HTML body.
    */
   static transformToArticle(userContent: UserContentResponse): Article {
     const content = userContent.content;
@@ -111,7 +108,7 @@ export class ReadService {
   /**
    * Transform a full UserContentDetailResponse (with cleaned_html) into an
    * Article. Identical to the summary mapping above, plus the cleaned HTML body
-   * that only detail responses carry. Mirrors apps/mobile/src/services/read.ts.
+   * that only detail responses carry.
    */
   static transformDetailToArticle(userContent: UserContentDetailResponse): Article {
     const article = this.transformToArticle(userContent);
@@ -406,8 +403,7 @@ export class ReadService {
   /**
    * Unsubscribe the current user from an RSS feed.
    * DELETE /api/v1/content/user/{userId}/subscriptions/rss/{feedId}.
-   * Ported from apps/mobile/src/services/read.ts. Existing articles in the
-   * reading list are preserved; only future deliveries are stopped.
+   * Existing articles in the reading list are preserved; only future deliveries are stopped.
    */
   static async unsubscribeFromRSSFeed(feedId: string): Promise<void> {
     const userId = await AuthService.getUserId();

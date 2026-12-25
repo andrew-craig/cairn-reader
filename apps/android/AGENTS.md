@@ -4,8 +4,6 @@ Native Kotlin/Jetpack Compose Android client, ported file by file from the iOS a
 
 [`apps/ios/CLAUDE.md`](/apps/ios/CLAUDE.md) documents how the app behaves (session, store, outbox, sync, each screen). Read its section for the area you are changing; it applies here unless this file says otherwise. This file covers only what is Android's own.
 
-The React Native app in `apps/mobile` is the previous Android client. It gets no new features and is removed at the cutover, a separate change after QA of this app on physical devices.
-
 ## Working on iOS and Android together
 
 ### Where things are
@@ -98,7 +96,7 @@ apps/android/
 
 ## Settings
 
-- Application id `com.cairnapp.cairnreader`, the same as `apps/mobile`: only one of the two can be installed on a device.
+- Application id `com.cairnapp.cairnreader`.
 - `minSdk` 29 (Android 10), `targetSdk` 37, `compileSdk` 37.2, JDK 21.
 - `app/Theme.kt` maps the tokens to every Material 3 role. Dynamic colour is not used.
 - Release builds are shrunk by R8, and are unsigned.

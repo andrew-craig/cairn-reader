@@ -7,7 +7,7 @@ The Cairn User Service is responsible for managing user access to the Cairn read
 - User registration with email/password or mobile device ID
 - Stateless JWT authentication with RS256 signing
 - Refresh token management with automatic rotation
-- Mobile device authentication via Expo device ID
+- Mobile device authentication via device ID
 - Account upgrade from device-only to email/password
 - Secure secrets management with HashiCorp Vault
 - Authorization middleware ensuring users can only access their own data
@@ -122,9 +122,9 @@ The service will start on port 8080 (or the `PORT` you set). The dev docker-comp
 ### Authentication
 
 - `POST /api/v1/auth/register` - Create new user account with email/password
-- `POST /api/v1/auth/register/mobile` - Create new mobile-only account using Expo device ID
+- `POST /api/v1/auth/register/mobile` - Create new mobile-only account using device ID
 - `POST /api/v1/auth/login` - Validate credentials and return tokens
-- `POST /api/v1/auth/login/mobile` - Authenticate using Expo device ID
+- `POST /api/v1/auth/login/mobile` - Authenticate using device ID
 - `POST /api/v1/auth/refresh` - Exchange refresh token for new access token
 - `POST /api/v1/auth/logout` - Revoke specific refresh token
 - `POST /api/v1/auth/logout-all` - Revoke all refresh tokens for a user (authenticated)

@@ -218,7 +218,7 @@ The following features are **not** included in the initial release:
 
 ### Mobile App
 - iOS (native Swift/SwiftUI, `apps/ios`)
-- Android (native Kotlin/Compose, `apps/android`; not released yet, replaces the React Native app in `apps/mobile`)
+- Android (native Kotlin/Compose, `apps/android`; not released yet)
 - Responsive to various screen sizes
 - Works on tablets and phones
 

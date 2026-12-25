@@ -65,7 +65,7 @@ Fields:
 - `id` - UUID primary key
 - `email` - Unique email address (nullable)
 - `password_hash` - Bcrypt password hash (nullable)
-- `expo_device_id` - Expo Application Installation ID (nullable)
+- `expo_device_id` - Device ID (`ANDROID_ID` or iOS `identifierForVendor`) (nullable)
 - `created_at` - Timestamp of account creation
 - `updated_at` - Timestamp of last update (auto-updated via trigger)
 - `last_login_at` - Timestamp of last successful login

@@ -23,8 +23,7 @@ interface FloatingActionBarProps {
   actions: FloatingActionBarAction[];
 }
 
-// Inline SVG icons ported from apps/mobile/src/components/icons/*.tsx
-// All use currentColor so CSS controls color.
+// Inline SVG icons. All use currentColor so CSS controls color.
 
 function ReturnIcon() {
   return (

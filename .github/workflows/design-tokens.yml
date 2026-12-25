@@ -8,7 +8,6 @@ on:
       - 'design/tokens/**'
       - 'apps/web/src/theme/colors.css'
       - 'apps/site/src/styles/colors.css'
-      - 'apps/mobile/src/constants/colors.ts'
       - 'apps/android/app/src/main/java/com/cairnapp/cairnreader/app/Colors.kt'
       - 'apps/android/app/src/main/res/values/colors.xml'
       - 'apps/android/app/src/main/res/values-night/colors.xml'
@@ -32,7 +31,7 @@ jobs:
       - name: Fail if generated files differ from design/tokens/colors.json
         # git status, not git diff, so a colorset added or removed by the build also fails.
         run: |
-          changes=$(git status --porcelain -- apps/web/src/theme/colors.css apps/site/src/styles/colors.css apps/mobile/src/constants/colors.ts apps/android/app/src/main apps/ios/CairnReader/Resources/Colors.xcassets)
+          changes=$(git status --porcelain -- apps/web/src/theme/colors.css apps/site/src/styles/colors.css apps/android/app/src/main apps/ios/CairnReader/Resources/Colors.xcassets)
           if [ -n "$changes" ]; then
             echo "$changes"
             git diff

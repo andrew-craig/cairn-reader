@@ -1,13 +1,6 @@
-// Shared authentication / token-refresh state machine for apps/web and
-// apps/mobile. This used to be a near-verbatim copy in each app's
-// services/auth.ts; the only real differences were the persistence backend
-// (AsyncStorage vs localStorage) and the set of login flavors (device vs
-// email). Persistence is injected via the same StorageAdapter the server-URL
-// layer already uses (configureStorage), so nothing here knows which platform
-// it is running on.
-//
-// apps/web re-exports this class unchanged. apps/mobile subclasses it to add
-// the device-ID login flavors, upgradeAccount, and the retrying fetch wrapper.
+// Authentication / token-refresh state machine for apps/web. Persistence is
+// injected via the same StorageAdapter the server-URL layer already uses
+// (configureStorage), so nothing here knows which platform it is running on.
 //
 // Session state lives in module-level variables rather than static class
 // fields: a static field assigned through a subclass (`this.accessToken = x`
@@ -395,11 +388,6 @@ export class AuthService {
    * Authenticated fetch with proactive token refresh and a single reactive 401
    * retry. Feature services (read, explore) build on this — one implementation,
    * not a private copy per service.
-   *
-   * The 'Session expired. Please log in again.' and 'Not authenticated' error
-   * messages are load-bearing: mobile's utils/retry.ts classifies retryability
-   * by substring-matching the message, so rephrasing either makes an
-   * unrecoverable auth failure retryable.
    */
   static async fetchWithAuth(url: string, options: RequestInit = {}): Promise<Response> {
     // Proactively check and refresh token if expired before making request

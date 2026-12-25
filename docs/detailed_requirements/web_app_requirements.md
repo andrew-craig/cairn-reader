@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document specifies requirements for a **desktop web application** for Cairn, a read-it-later product. The web app delivers the same core experience as the existing mobile apps (`apps/ios`, native Swift/SwiftUI; `apps/mobile`, React Native/Expo, Android only) — saving and reading long-form content — optimized for desktop browsers and larger viewports.
+This document specifies requirements for a **desktop web application** for Cairn, a read-it-later product. The web app delivers the same core experience as the existing mobile apps (`apps/ios`, native Swift/SwiftUI; `apps/android`, native Kotlin/Compose) — saving and reading long-form content — optimized for desktop browsers and larger viewports.
 
 The guiding principle is **maximum reuse of the mobile app**: its feature set, backend service contracts, data models, service-layer logic, design tokens, and information architecture should be carried over directly. The web app is a new **presentation layer** over the same backend, not a new product.
 
@@ -21,37 +21,18 @@ The guiding principle is **maximum reuse of the mobile app**: its feature set, b
 - Reimplementing or changing any backend service. This is a frontend-only effort.
 - Device-ID anonymous login (not viable on web).
 
-## Reuse Strategy (Borrow From Mobile)
+## Shared code
 
-The mobile app lives at `apps/mobile` and is organized as:
-`config/`, `constants/` (theme), `contexts/` (AuthContext), `services/`
-(auth, read, storage), `types/`, `screens/`, `components/`, `navigation/`.
-
-What carries over to the web app, and how:
-
-| Mobile layer | Reuse on web | Notes |
-|---|---|---|
-| `services/auth.ts`, `services/read.ts` | **Reuse logic ~verbatim** | Pure `fetch` + JSON; only the storage backend and device-ID paths change. |
-| `types/` (`article.ts`, `read.ts`, `auth.ts`) | **Reuse as-is** | Plain TypeScript interfaces with no RN dependency. |
-| `config/api.ts` | **Reuse, swap storage** | Replace `AsyncStorage` with `localStorage`. |
-| `constants/theme.ts` | **Reuse token values** | Same colors/spacing/fonts; map to CSS/web styling. |
-| `contexts/AuthContext.tsx` | **Reuse pattern** | Same context shape; web equivalent. |
-| Screens & components (`*.tsx` using `react-native`) | **Re-implement** | Rebuilt with web primitives; same layout, copy, and behavior. |
-| `navigation/` (React Navigation) | **Replace** | Use a web router; preserve the same screen graph. |
-
-### Shared code
-
-Superseded: the framework-agnostic layers (types, service logic parameterized over a storage adapter, theme tokens) live in the `apps/shared` workspace, imported by both `apps/mobile` and `apps/web`. See [docs/decisions/web-app-adr.md](../decisions/web-app-adr.md).
+The framework-agnostic layers (types, auth and server-URL logic parameterized over a storage adapter) live in the `apps/shared` workspace. See [docs/decisions/web-app-adr.md](../decisions/web-app-adr.md).
 
 ## Technology Stack
 
-- **Framework**: React (matches mobile's React/TSX skill set and component model).
-- **Language**: TypeScript, strict mode (matches mobile conventions).
+- **Framework**: React.
+- **Language**: TypeScript, strict mode.
 - **Build/dev**: Vite (fast dev server, simple SPA build). Next.js is an alternative only if SSR/SEO of public pages becomes a requirement — not needed for an authenticated reader.
-- **Routing**: A standard client-side router (e.g. React Router) replacing React
-  Navigation. The screen graph below maps 1:1 to routes.
-- **Styling**: Reuse the mobile theme token *values*. Implemented in CSS. The requirement is that the tokens (color, spacing, font, radius) match `constants/theme.ts`.
-- **HTML article rendering**: Render `cleaned_html` directly in the DOM, replacing the mobile `react-native-render-html` / WebView approach. Content **must be sanitized** before injection (see Security).
+- **Routing**: A standard client-side router (e.g. React Router). The screen graph below maps 1:1 to routes.
+- **Styling**: CSS. Colors are generated from `design/tokens/colors.json`, the palette shared with the mobile apps.
+- **HTML article rendering**: Render `cleaned_html` directly in the DOM. Content **must be sanitized** before injection (see Security).
 - **Fonts**: Inter (body/UI) and Crimson Pro (headings), matching mobile.
 
 The app is a **single-page authenticated client** that calls the existing Cairn
@@ -90,15 +71,14 @@ The web app reuses the mobile `AuthService` logic and the same User Service endp
 
 ### Explicitly excluded
 
-- **Device-ID / anonymous login** (`/auth/login/mobile`, `/auth/register/mobile`). These depend on `expo-application` device identifiers that don't exist in a browser. Web users authenticate with email/password only.
+- **Device-ID / anonymous login** (`/auth/login/mobile`, `/auth/register/mobile`). These depend on device identifiers that don't exist in a browser. Web users authenticate with email/password only.
 - **Account upgrade** (`POST /api/v1/user/{id}/upgrade`, device→email) is not applicable since web has no anonymous accounts. A web user who started anonymously on mobile can sign in on web once they have upgraded their mobile account to email/password.
 
 ### Token storage
 
 - Tokens (`access_token`, `refresh_token`, `expires_at`) and the cached `user`
-  object are persisted in the browser. Replace mobile's `AsyncStorage` keys with the
-  equivalent `localStorage` keys (`@cairn:access_token`, `@cairn:refresh_token`,
-  `@cairn:token_expires_at`, `@cairn:user`).
+  object are persisted in the browser, under the `localStorage` keys
+  `@cairn:access_token`, `@cairn:refresh_token`, `@cairn:token_expires_at` and `@cairn:user`.
 - **Security note**: `localStorage` is readable by any script on the origin and is
   therefore exposed to XSS. Given the app injects remote article HTML, sanitization
   (see Security) is mandatory. The trade-off vs. httpOnly cookies should be recorded
@@ -237,8 +217,7 @@ web app reuses the same request/response handling and `Article` transforms.
 
 - Show the user's newsletter ingest email address, creating it on demand via
   `POST /api/v1/source/email/user/{userId}/address` (`getOrCreateEmailAddress`).
-- Provide **copy to clipboard** for the address (web Clipboard API; mobile uses
-  `expo-clipboard`).
+- Provide **copy to clipboard** for the address (web Clipboard API).
 - List email-type subscriptions from `listAllSubscriptions`.
 
 ### FR-9: Bookmarks
@@ -395,13 +374,13 @@ instead must:
 
 ## Project Structure
 
-Add the web app alongside the mobile app:
+The web app sits alongside the mobile apps:
 
 ```
 apps/
   ios/      # native Swift/SwiftUI iOS app
-  mobile/   # React Native/Expo Android app
-  shared/   # types, service logic and theme tokens shared by mobile and web
+  android/  # native Kotlin/Compose Android app
+  shared/   # types, auth and server-URL logic used by web
   web/      # React (Vite) desktop web app
     src/
       config/        # api base URL (localStorage-backed)

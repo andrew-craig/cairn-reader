@@ -5,7 +5,6 @@
 Cairn is a read-it-later application consisting of:
 - **iOS App** (Swift/SwiftUI, `apps/ios`): native iOS app with Feed, Reads and You tabs
 - **Android App** (Kotlin/Jetpack Compose, `apps/android`): native Android app with the same tabs, not released yet
-- **React Native App** (Expo, `apps/mobile`): the previous Android client; no new features, removed once `apps/android` has passed QA on physical devices
 - **Web App** (React/Vite): browser client with the same Feed, Reads and You structure
 - **KOReader Plugin** (Lua, `apps/koreader`): plugin that downloads the unread articles in Reads as EPUB files for offline reading on e-readers and syncs finished, favourite and archive changes back
 - **Marketing Site** (Astro, `apps/site`): public home, pricing, privacy and terms pages for the hosted service only, served by Cloudflare on the app's hostname
@@ -30,7 +29,7 @@ iOS App / Android App / Web App → REST APIs → Backend Services
 - Services communicate only via HTTP REST APIs — **never** access another service's database
 - JWT-based stateless authentication (RS256, keys managed by HashiCorp Vault)
 - All user-specific endpoints require `Authorization: Bearer <token>` header
-- Mobile is two codebases developed together: a user-facing mobile change is implemented in both `apps/ios` (iOS) and `apps/android` (Android), see [Working on iOS and Android together](/apps/android/CLAUDE.md#working-on-ios-and-android-together). Every task states which platforms it covers. `apps/mobile` gets no new features
+- Mobile is two codebases developed together: a user-facing mobile change is implemented in both `apps/ios` (iOS) and `apps/android` (Android), see [Working on iOS and Android together](/apps/android/CLAUDE.md#working-on-ios-and-android-together). Every task states which platforms it covers.
 - Local dev ports differ from each service's container-internal port — see [docs/ARCHITECTURE.md](/docs/ARCHITECTURE.md) for the full port table.
 
 For detailed architecture, see [docs/ARCHITECTURE.md](/docs/ARCHITECTURE.md). For per-service details, see the service CLAUDE.md files linked below.
@@ -42,7 +41,6 @@ Read the following documentation as necessary for each task. do not read a docum
 ### Service documentation
 - [iOS App](/apps/ios/CLAUDE.md) - Native Swift/SwiftUI iOS application (the only iOS build)
 - [Android App](/apps/android/CLAUDE.md) - Native Kotlin/Compose Android application, and how to work on both mobile apps together
-- [React Native App](/apps/mobile/CLAUDE.md) - The previous Android client, kept until the cutover to `apps/android`
 - [Web App](/apps/web/CLAUDE.md) - React/Vite browser client
 - [KOReader Plugin](/apps/koreader/CLAUDE.md) - Lua plugin for e-readers running KOReader
 - [Marketing Site](/apps/site/CLAUDE.md) - Astro site for the hosted service (not part of selfhost)

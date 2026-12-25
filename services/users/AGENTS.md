@@ -18,7 +18,7 @@ The User Service is responsible for user authentication, authorization, and acco
 - User registration and account management
 - Stateless JWT authentication with RS256 signing
 - Refresh token management with automatic rotation
-- Mobile device authentication via Expo device ID
+- Mobile device authentication via device ID
 - Account upgrade from device-only to email/password
 - Authorization middleware ensuring users can only access their own data
 - Secure secrets management with HashiCorp Vault
@@ -235,7 +235,7 @@ CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email VARCHAR(255) UNIQUE,            -- Email (nullable for mobile-only)
     password_hash VARCHAR(255),           -- bcrypt hash (nullable for mobile-only)
-    expo_device_id VARCHAR(255) UNIQUE,   -- Expo device ID (nullable for email-only)
+    expo_device_id VARCHAR(255) UNIQUE,   -- Device ID (nullable for email-only)
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),   -- maintained by the update_users_updated_at trigger
     last_login_at TIMESTAMP WITH TIME ZONE,
@@ -495,8 +495,8 @@ There is no `services/users` middleware package — same-user enforcement lives 
 
 ### Mobile Device Authentication
 
-**Expo Device ID**:
-- Obtained via `expo-application` package: `Application.androidId` or `Application.getIosIdForVendorAsync()`
+**Device ID** (sent as `expo_device_id`):
+- `Settings.Secure.ANDROID_ID` on Android, `identifierForVendor` on iOS
 - Unique per app installation
 - Treated as credential (transmitted over HTTPS only)
 

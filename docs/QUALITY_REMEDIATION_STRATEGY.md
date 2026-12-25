@@ -194,15 +194,15 @@ go test -race -tags=integration ./...
 # Web
 cd apps/web && npx tsc --noEmit && npx eslint . && npx vitest run
 
-# Mobile
-cd apps/mobile && npx tsc --noEmit && npx eslint . && npx jest --ci
+# Android
+cd apps/android && ./gradlew lintDebug testDebugUnitTest
 
 # Dependency checks (Wave 1 dep task + monthly)
 govulncheck ./...        # per Go module
 npm audit                # per JS workspace
 ```
 
-CI runs gofmt, golangci-lint, go vet, and `go test -race` per service (`go-checks.yml`), typecheck/lint/jest for mobile (`mobile-checks.yml`), and typecheck/lint/vitest for web (`web-checks.yml`).
+CI runs gofmt, golangci-lint, go vet, and `go test -race` per service (`go-checks.yml`), lint/unit tests/builds for Android (`android-checks.yml`), build and tests for iOS (`ios-checks.yml`), and typecheck/lint/vitest for web (`web-checks.yml`).
 
 ### 2.5 Recipes by finding class
 
@@ -224,7 +224,7 @@ CI runs gofmt, golangci-lint, go vet, and `go test -race` per service (`go-check
 
 1. Grep the flagged files (and their whole services) for log calls near token/secret variables.
 2. Test: run the flow (refresh, verify-email) with a buffer-backed slog handler; assert no line contains the token material. Then strip the logging.
-3. Mobile: gate diagnostics behind `__DEV__`; never log response bodies of auth endpoints.
+3. Mobile: never log response bodies of auth endpoints.
 
 #### R4 — Dependency bumps
 
@@ -232,7 +232,6 @@ Order matters — cheapest, broadest first:
 1. Go toolchain patch bump (all 12 modules' `go` directive + CI `go-version`).
 2. `golang.org/x/net` ≥ v0.55.0 everywhere; `pgx` to one version ≥ v5.9.2 everywhere; `google/uuid` in `pkg/auth` to v1.6.0.
 3. `go mod tidy` per module; full verification suite; `govulncheck` to confirm the findings clear.
-4. Mobile Expo major bump is a **separate task** (real migration risk) — don't bundle it.
 
 #### R5 — Resource bounding
 

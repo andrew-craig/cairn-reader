@@ -463,39 +463,6 @@ func (v *Validator) ValidateToken(tokenString string) (*Claims, error) {
 
 ---
 
-### Android App (React Native)
-
-**React Native Version:** 0.81.5
-**Expo SDK:** ~54.0.32
-**React Version:** 19.1.0
-**TypeScript Version:** ^5.3.0
-
-**Core Libraries:**
-
-| Library | Version | Purpose | Rationale |
-|---------|---------|---------|-----------|
-| `@react-navigation/native` | ^6.1.9 | Navigation | Industry standard, type-safe |
-| `@react-navigation/stack` | ^6.3.20 | Stack navigation | Standard screen transitions |
-| `@react-navigation/bottom-tabs` | ^6.5.11 | Tab navigation | Common mobile pattern |
-| `@react-native-async-storage/async-storage` | 2.2.0 | Local storage | Persistent key-value storage |
-| `expo-application` | ~6.0.7 | Device info | Device ID for authentication |
-| `@expo/vector-icons` | ^15.0.3 | Icons | Comprehensive icon set |
-| `@expo-google-fonts/inter` | ^0.4.2 | Typography | Modern, readable font |
-
-**Development Tools:**
-- `@typescript-eslint/eslint-plugin` - TypeScript linting
-- `eslint` - Code quality
-- `typescript` - Type checking
-
-**Why React Native + Expo?**
-- **Android:** `apps/mobile` is Android-only; iOS is a separate native Swift/SwiftUI app in `apps/ios` (see its CLAUDE.md)
-- **Fast iteration:** Hot reload, over-the-air updates
-- **Type safety:** TypeScript throughout
-- **Developer experience:** Expo simplifies native module integration
-- **Community:** Large ecosystem of libraries and components
-
----
-
 ### Database (PostgreSQL)
 
 **PostgreSQL Version:** 16-alpine
@@ -591,41 +558,6 @@ import (
 
 ---
 
-#### Mobile App
-
-**Directory Structure:**
-```
-apps/mobile/
-├── src/
-│   ├── components/              # Reusable UI components
-│   │   ├── common/              # Generic components (Button, Card, etc.)
-│   │   └── {feature}/           # Feature-specific components
-│   ├── screens/                 # Full-screen components
-│   ├── navigation/              # Navigation configuration
-│   │   ├── RootNavigator.tsx   # Stack navigator
-│   │   └── TabNavigator.tsx    # Bottom tabs
-│   ├── services/                # API clients and storage
-│   ├── contexts/                # React contexts (auth, theme)
-│   ├── hooks/                   # Custom hooks
-│   ├── types/                   # TypeScript type definitions
-│   ├── constants/               # App constants (theme, config)
-│   ├── utils/                   # Utility functions
-│   └── config/                  # Configuration (API URLs)
-├── assets/                      # Images, fonts, static assets
-├── App.tsx                      # Application entry point
-├── app.json                     # Expo configuration
-├── package.json                 # Dependencies
-└── tsconfig.json                # TypeScript config
-```
-
-**File Naming:**
-- **Components:** `PascalCase.tsx` (e.g., `Button.tsx`, `ArticleCard.tsx`)
-- **Screens:** `PascalCaseScreen.tsx` (e.g., `LoginScreen.tsx`)
-- **Services:** `camelCase.ts` (e.g., `auth.ts`, `storage.ts`)
-- **Types:** `camelCase.ts` (e.g., `article.ts`, `navigation.ts`)
-
----
-
 ### Naming Conventions
 
 #### Go
@@ -666,7 +598,7 @@ const MaxLoginAttempts = 5
 
 ---
 
-#### TypeScript / React Native
+#### TypeScript / React
 
 **Interfaces and Types:**
 - `PascalCase` for interfaces and types
@@ -692,18 +624,18 @@ export type FilterOption = 'all' | 'unread' | 'read';
 // ✅ GOOD: Button.tsx
 interface ButtonProps {
   title: string;
-  onPress: () => void;
+  onClick: () => void;
   variant?: 'primary' | 'secondary';
 }
 
-export const Button: React.FC<ButtonProps> = ({ title, onPress, variant = 'primary' }) => {
+export const Button: React.FC<ButtonProps> = ({ title, onClick, variant = 'primary' }) => {
   // ...
 };
 ```
 
 **Functions and Variables:**
 - `camelCase` for functions and variables
-- Event handlers prefixed with `handle`: `handlePress`, `handleSubmit`
+- Event handlers prefixed with `handle`: `handleClick`, `handleSubmit`
 - Boolean variables prefixed with `is`, `has`, `should`: `isLoading`, `hasError`
 
 ```typescript
@@ -714,7 +646,7 @@ const [hasError, setHasError] = useState(false);
 const handleSubmit = async () => {
   setIsLoading(true);
   try {
-    await AuthService.login(email, password);
+    await AuthService.loginWithEmail({ email, password });
   } catch (error) {
     setHasError(true);
   } finally {
@@ -777,7 +709,7 @@ user := &models.User{uuid.New().String(), email, time.Now(), time.Now()}
 
 ---
 
-#### TypeScript / React Native
+#### TypeScript / React
 
 **TypeScript Configuration:**
 - **Strict mode enabled** (`strict: true` in tsconfig.json)
@@ -793,19 +725,14 @@ user := &models.User{uuid.New().String(), email, time.Now(), time.Now()}
 // ✅ GOOD
 interface ArticleCardProps {
   article: Article;
-  onPress: () => void;
+  onClick: () => void;
 }
 
-export const ArticleCard: React.FC<ArticleCardProps> = ({ article, onPress }) => {
-  const colorScheme = useColorScheme();
-  const colors = colorScheme === 'dark' ? Colors.dark : Colors.light;
-
-  return (
-    <TouchableOpacity onPress={onPress}>
-      <Text>{article.title}</Text>
-    </TouchableOpacity>
-  );
-};
+export const ArticleCard: React.FC<ArticleCardProps> = ({ article, onClick }) => (
+  <button type="button" onClick={onClick}>
+    {article.title}
+  </button>
+);
 
 // ❌ BAD
 export class ArticleCard extends React.Component {
@@ -839,8 +766,8 @@ const handleLogin = async () => {
   setError(null);
 
   try {
-    await AuthService.loginWithDevice();
-    navigation.navigate('MainTabs');
+    await AuthService.loginWithEmail({ email, password });
+    navigate('/reads');
   } catch (error) {
     setError(error instanceof Error ? error.message : 'Login failed');
   } finally {
@@ -850,8 +777,8 @@ const handleLogin = async () => {
 
 // ❌ BAD
 const handleLogin = () => {
-  AuthService.loginWithDevice()
-    .then(() => navigation.navigate('MainTabs'))
+  AuthService.loginWithEmail({ email, password })
+    .then(() => navigate('/reads'))
     .catch(err => console.log(err));  // No loading state, no error handling
 };
 ```
@@ -893,21 +820,10 @@ func Load() (*Config, error) {
 }
 ```
 
-**Mobile App:**
-- Use `src/config/` for startup wiring; the server URL state lives in `@cairn/shared`
-- Use Expo constants for environment-specific config
-- Never commit secrets to version control
-
-```typescript
-// ✅ GOOD: apps/mobile/src/config/storage.ts
-// The backend the mobile app ships against by default.
-export const DEFAULT_SERVER_URL = 'https://cairnreader.app';
-```
-
 **Secrets Management:**
 - **Development:** Use `.env` files (never commit to git)
 - **Production:** Use HashiCorp Vault
-- **Android:** Tokens are currently kept in AsyncStorage (`@react-native-async-storage/async-storage`); `expo-secure-store` is not installed
+- **iOS and Android:** The session is kept in the Keychain (iOS) or a file encrypted with an Android Keystore key
 
 **Files:**
 - `services/users/internal/config/config.go` (structured config example)
@@ -1206,48 +1122,6 @@ go test -v ./... -run Integration
 
 ---
 
-### Mobile Testing Standards
-
-**Current State:** Jest (`jest-expo`) and `@testing-library/react-native` are installed; run `npm test` (or `npm run test:ci` for coverage). Test files sit next to their source (`Button.test.tsx`).
-
-**Expectations:**
-
-1. **Component tests:** Test all components in `src/components/common/`
-2. **Screen tests:** Test user interactions and state changes
-3. **Service tests:** Test API clients and storage services
-4. **Hook tests:** Test custom hooks (useAuth, etc.)
-
-**Example:**
-```typescript
-// Button.test.tsx
-import { render, fireEvent } from '@testing-library/react-native';
-import { Button } from './Button';
-
-describe('Button', () => {
-  it('calls onPress when pressed', () => {
-    const onPress = jest.fn();
-    const { getByText } = render(<Button title="Click me" onPress={onPress} />);
-
-    fireEvent.press(getByText('Click me'));
-
-    expect(onPress).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows loading indicator when loading', () => {
-    const { getByTestId } = render(<Button title="Click" onPress={() => {}} loading />);
-
-    expect(getByTestId('loading-indicator')).toBeTruthy();
-  });
-});
-```
-
-**Coverage Expectations:**
-- Components: 80%+ coverage
-- Services: 90%+ coverage (API clients, storage)
-- Utilities: 100% coverage
-
----
-
 ## Code Review Guidelines
 
 ### Philosophy
@@ -1267,8 +1141,8 @@ describe('Button', () => {
 Before requesting review, ensure:
 
 **✅ Code Quality:**
-- [ ] All tests pass (`make test` for Go, `npm run type-check` for mobile)
-- [ ] Code is formatted (`make fmt` for Go, `npm run lint` for mobile)
+- [ ] All tests pass (`make test` for Go, `npm test` for web, `./gradlew testDebugUnitTest` for Android)
+- [ ] Code is formatted (`make fmt` for Go, `npm run lint` for web)
 - [ ] No commented-out code or debug statements
 - [ ] No hardcoded credentials or secrets
 
@@ -1629,7 +1503,7 @@ r.With(authMiddleware.RequireAuth).Post("/logout-all", authHandler.LogoutAll)  /
 
 ---
 
-### Context API Pattern (React Native)
+### Context API Pattern (React)
 
 **When:** Global state (auth, theme)
 
@@ -1689,75 +1563,14 @@ export const useAuth = (): AuthContextType => {
 ```typescript
 // App.tsx
 <AuthProvider>
-  <NavigationContainer>
-    <RootNavigator />
-  </NavigationContainer>
+  <AppRoutes />
 </AuthProvider>
 
 // Any component
 const { user, isAuthenticated, logout } = useAuth();
 ```
 
-**Files:** `apps/mobile/src/contexts/AuthContext.tsx`
-
----
-
-### Service Class Pattern (React Native)
-
-**When:** API clients, storage abstraction
-
-**Implementation:**
-```typescript
-// services/auth.ts
-export class AuthService {
-  private static accessToken: string | null = null;
-  private static refreshToken: string | null = null;
-  private static user: User | null = null;
-
-  static async initialize(): Promise<void> {
-    this.accessToken = await AsyncStorage.getItem(ACCESS_TOKEN_KEY);
-    this.refreshToken = await AsyncStorage.getItem(REFRESH_TOKEN_KEY);
-    const userJson = await AsyncStorage.getItem(USER_KEY);
-    this.user = userJson ? JSON.parse(userJson) : null;
-  }
-
-  static async loginWithDevice(): Promise<LoginResponse> {
-    const deviceId = await this.getDeviceId();
-
-    const response = await fetch(`${API_BASE_URL}/auth/login/mobile`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ expo_device_id: deviceId }),
-    });
-
-    if (!response.ok) {
-      throw new Error('Device login failed');
-    }
-
-    const data: LoginResponse = await response.json();
-    await this.saveTokens({ accessToken: data.access_token, refreshToken: data.refresh_token });
-    return data;
-  }
-
-  static async refreshAccessToken(): Promise<void> {
-    // Implementation
-  }
-
-  private static async saveTokens(tokens: AuthTokens): Promise<void> {
-    this.accessToken = tokens.accessToken;
-    this.refreshToken = tokens.refreshToken;
-    await AsyncStorage.setItem(ACCESS_TOKEN_KEY, tokens.accessToken);
-    await AsyncStorage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
-  }
-}
-```
-
-**Key Points:**
-- Static class for stateless services
-- In-memory cache + AsyncStorage persistence
-- Typed request/response interfaces
-
-**Files:** `apps/mobile/src/services/auth.ts`
+**Files:** `apps/web/src/contexts/AuthContext.tsx`
 
 ---
 

@@ -127,13 +127,6 @@ interface AddPageResponse {
 
 export type AddURLResponse = AddFeedResponse | AddPageResponse;
 
-// Legacy: Direct content addition (requires pre-created content)
-export interface AddContentToUserRequest {
-  url: string;
-  html?: string;
-  source_type?: 'rss' | 'manual' | 'web';
-}
-
 export interface UpdateUserContentRequest {
   status?: ContentStatus;
   scroll_position?: number;
@@ -161,23 +154,6 @@ export interface ListContentsParams {
 // Params for the count-only endpoint (GET .../count) — no pagination fields,
 // since it returns a single number rather than a page of results.
 export type CountContentsParams = Pick<ListContentsParams, 'status' | 'is_favorite' | 'list'>;
-
-// Feed Subscription Types (Legacy - kept for backward compatibility)
-interface FeedSubscriptionResponse {
-  subscription_id: string;
-  feed_id: string;
-  feed_url: string;
-  feed_title: string;
-  feed_status: string;
-  polling_tier: string;
-  last_fetched_at?: string;
-  subscribed_at: string;
-}
-
-export interface ListFeedSubscriptionsResponse {
-  subscriptions: FeedSubscriptionResponse[];
-  count: number;
-}
 
 // Unified Subscription Types
 type SubscriptionType = 'rss' | 'email';
