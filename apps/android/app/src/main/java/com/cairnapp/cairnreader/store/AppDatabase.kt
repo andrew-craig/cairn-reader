@@ -37,14 +37,6 @@ class AppDatabase private constructor(
         file, { Room.databaseBuilder(context, Tables::class.java, file.absolutePath) },
     )
 
-    /** The Room database: the two tables. Version 1's schema is in `app/schemas`. */
-    @Database(entities = [ArticleEntity::class, OutboxEntity::class], version = 1)
-    @TypeConverters(Converters::class)
-    abstract class Tables : RoomDatabase() {
-        abstract fun articles(): ArticleDao
-        abstract fun outbox(): OutboxDao
-    }
-
     class ClosedException : Exception("The database is closed")
 
     private val mutex = Mutex()
@@ -130,6 +122,19 @@ class AppDatabase private constructor(
         fun inMemory(context: Context) =
             AppDatabase(null) { Room.inMemoryDatabaseBuilder(context, Tables::class.java) }
     }
+}
+
+/**
+ * The Room database behind [AppDatabase]: the two tables. Version 1's schema is in `app/schemas`.
+ *
+ * Not nested in [AppDatabase]: Room finds the generated class by this one's name, which R8 breaks for
+ * a nested class, so the release build could not open the database.
+ */
+@Database(entities = [ArticleEntity::class, OutboxEntity::class], version = 1)
+@TypeConverters(Converters::class)
+abstract class Tables : RoomDatabase() {
+    abstract fun articles(): ArticleDao
+    abstract fun outbox(): OutboxDao
 }
 
 class Converters {
