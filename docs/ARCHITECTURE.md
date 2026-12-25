@@ -478,7 +478,7 @@ sequenceDiagram
         RTS->>DB: UPDATE refresh_tokens SET revoked_at = now() WHERE id = $1
         RTS-->>API: ErrTokenExpired
         API-->>Client: 401 refresh token expired
-    else reuse detected (row already has revoked_at set)
+    else reuse detected (revoked_at set, and not a retry within 60s of rotation)
         DB-->>RTS: row, revoked_at IS NOT NULL
         RTS->>DB: UPDATE refresh_tokens SET revoked_at = now() WHERE token_family = $1
         note right of DB: entire token_family revoked —<br/>every session sharing this rotation chain is signed out
@@ -489,14 +489,14 @@ sequenceDiagram
         RTS->>DB: UPDATE refresh_tokens SET last_used_at = now() WHERE id = $1
         RTS->>RTS: generate new random 32-byte token, SHA-256 hash it
         RTS->>DB: INSERT new refresh_token row (same token_family)
-        RTS->>DB: UPDATE refresh_tokens SET revoked_at = now() WHERE id = $1 (old token)
+        RTS->>DB: UPDATE refresh_tokens SET revoked_at = now(), rotated_at = now() WHERE id = $1 (old token, skipped on a retry)
         RTS-->>API: newRefreshToken, userID
         API->>API: JWTManager.GenerateToken(userID) — new access token
         API-->>Client: 200 {access_token, refresh_token, expires_in}
     end
 ```
 
-Note on reuse detection: rotation and logout soft-revoke the previous token (`revoked_at` is set) and keep the row until it expires, so replaying any already-revoked token that has not yet expired is unambiguously reuse and revokes the whole `token_family`. There is no grace window.
+Note on reuse detection: rotation and logout soft-revoke the previous token (`revoked_at` is set) and keep the row until it expires, so replaying any already-revoked token that has not yet expired is reuse and revokes the whole `token_family`. The one exception is a retry after a lost reply: a token replaced by a refresh (`rotated_at` set) less than 60 seconds ago gets a new token in the same family, as long as the family still has an active token (it has none after a logout, logout-all or reuse detection).
 
 ### JWT Token Management
 
@@ -564,7 +564,7 @@ POST /api/v1/auth/register/mobile      # Create mobile-only account (Expo device
 POST /api/v1/auth/login                # Login with email/password
 POST /api/v1/auth/login/mobile         # Login with Expo device ID
 POST /api/v1/auth/refresh              # Exchange refresh token for new access + refresh token
-POST /api/v1/auth/logout               # Revoke a specific refresh token
+POST /api/v1/auth/logout               # Revoke the sign-in (token family) a refresh token belongs to
 POST /api/v1/auth/logout-all           # Revoke all refresh tokens for the user (requires auth)
 POST /api/v1/auth/verify-email         # Verify email with token (JSON body)
 GET  /api/v1/auth/verify-email         # Verify email with token (query param, for email links)
@@ -634,7 +634,8 @@ CREATE TABLE refresh_tokens (
     device_info TEXT,                               -- User-Agent string
     ip_address VARCHAR(45),                          -- IPv4 or IPv6
     token_family UUID,                               -- groups a rotation chain for reuse detection
-    revoked_at TIMESTAMP WITH TIME ZONE              -- set on rotation/logout (migration 000007); NULL = active
+    revoked_at TIMESTAMP WITH TIME ZONE,             -- set on rotation/logout (migration 000007); NULL = active
+    rotated_at TIMESTAMP WITH TIME ZONE              -- set only on rotation (migration 000009)
 );
 
 CREATE INDEX idx_refresh_tokens_user_id ON refresh_tokens(user_id);
@@ -644,7 +645,7 @@ CREATE INDEX idx_refresh_tokens_token_family ON refresh_tokens(token_family) WHE
 CREATE INDEX idx_refresh_tokens_revoked_at ON refresh_tokens(revoked_at) WHERE revoked_at IS NOT NULL;
 ```
 
-Rotation and revocation (`RevokeToken`, `RevokeAllUserTokens`, `RevokeTokenFamily`) soft-revoke by setting `revoked_at`; only `CleanupExpiredTokens` hard-deletes rows (once they pass `expires_at`).
+Rotation and revocation (`MarkTokenRotated`, `RevokeToken`, `RevokeAllUserTokens`, `RevokeTokenFamily`) soft-revoke by setting `revoked_at`; only `CleanupExpiredTokens` hard-deletes rows (once they pass `expires_at`).
 
 #### Email Verification Tokens
 
@@ -690,7 +691,7 @@ A `password_reset_tokens` table existed briefly (migration `000006`) but was dro
 - Refresh tokens track `device_info` and `ip_address`
 - `last_login_at` on the user row for login monitoring
 - `last_used_at` on refresh tokens for usage tracking
-- Structured audit events (`account_created`, `login_success`, `login_failure`, `token_refreshed`, `token_reuse_detected`, …) logged via `slog`
+- Structured audit events (`account_created`, `login_success`, `login_failure`, `token_refreshed`, `token_reuse_detected`, `refresh_retry_granted`, …) logged via `slog`
 
 **Status**: Fully implemented. See [services/users/README.md](../services/users/README.md) for deployment details.
 

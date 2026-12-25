@@ -27,6 +27,12 @@ type RefreshTokenRepository interface {
 	// RevokeToken marks a specific refresh token as revoked (retained until expiry)
 	RevokeToken(ctx context.Context, id uuid.UUID) error
 
+	// MarkTokenRotated marks a refresh token as revoked because a refresh replaced it (retained until expiry)
+	MarkTokenRotated(ctx context.Context, id uuid.UUID) error
+
+	// TokenFamilyHasActiveToken reports whether any token in the family is not revoked
+	TokenFamilyHasActiveToken(ctx context.Context, tokenFamily uuid.UUID) (bool, error)
+
 	// RevokeAllUserTokens marks all refresh tokens for a user as revoked (retained until expiry)
 	RevokeAllUserTokens(ctx context.Context, userID uuid.UUID) error
 
@@ -75,7 +81,7 @@ func (r *refreshTokenRepository) CreateRefreshToken(
 	query := `
 		INSERT INTO refresh_tokens (id, user_id, token_hash, expires_at, created_at, last_used_at, device_info, ip_address, token_family)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-		RETURNING id, user_id, token_hash, expires_at, created_at, last_used_at, device_info, ip_address, token_family, revoked_at
+		RETURNING id, user_id, token_hash, expires_at, created_at, last_used_at, device_info, ip_address, token_family, revoked_at, rotated_at
 	`
 
 	err := r.db.Pool.QueryRow(
@@ -101,6 +107,7 @@ func (r *refreshTokenRepository) CreateRefreshToken(
 		&token.IPAddress,
 		&token.TokenFamily,
 		&token.RevokedAt,
+		&token.RotatedAt,
 	)
 
 	if err != nil {
@@ -131,7 +138,7 @@ func (r *refreshTokenRepository) GetRefreshTokenByHash(ctx context.Context, toke
 	// or logged-out token must still be found by hash so ValidateAndRotateToken
 	// can recognize its replay as reuse instead of a generic "not found".
 	query := `
-		SELECT id, user_id, token_hash, expires_at, created_at, last_used_at, device_info, ip_address, token_family, revoked_at
+		SELECT id, user_id, token_hash, expires_at, created_at, last_used_at, device_info, ip_address, token_family, revoked_at, rotated_at
 		FROM refresh_tokens
 		WHERE token_hash = $1
 	`
@@ -147,6 +154,7 @@ func (r *refreshTokenRepository) GetRefreshTokenByHash(ctx context.Context, toke
 		&token.IPAddress,
 		&token.TokenFamily,
 		&token.RevokedAt,
+		&token.RotatedAt,
 	)
 
 	if err != nil {
@@ -197,6 +205,36 @@ func (r *refreshTokenRepository) RevokeToken(ctx context.Context, id uuid.UUID) 
 	}
 
 	return nil
+}
+
+// MarkTokenRotated revokes a refresh token like RevokeToken, and also records
+// that it was replaced by a refresh rather than logged out.
+func (r *refreshTokenRepository) MarkTokenRotated(ctx context.Context, id uuid.UUID) error {
+	query := `UPDATE refresh_tokens SET revoked_at = $1, rotated_at = $1 WHERE id = $2 AND revoked_at IS NULL`
+
+	result, err := r.db.Pool.Exec(ctx, query, time.Now().UTC(), id)
+	if err != nil {
+		return fmt.Errorf("failed to mark token rotated: %w", err)
+	}
+
+	if result.RowsAffected() == 0 {
+		return apperrors.ErrTokenNotFound
+	}
+
+	return nil
+}
+
+// TokenFamilyHasActiveToken reports whether any token in the family is not
+// revoked. A family with none has been logged out or revoked for reuse.
+func (r *refreshTokenRepository) TokenFamilyHasActiveToken(ctx context.Context, tokenFamily uuid.UUID) (bool, error) {
+	query := `SELECT EXISTS (SELECT 1 FROM refresh_tokens WHERE token_family = $1 AND revoked_at IS NULL)`
+
+	var active bool
+	if err := r.db.Pool.QueryRow(ctx, query, tokenFamily).Scan(&active); err != nil {
+		return false, fmt.Errorf("failed to check token family: %w", err)
+	}
+
+	return active, nil
 }
 
 // RevokeAllUserTokens marks all of a user's refresh tokens as revoked. Rows

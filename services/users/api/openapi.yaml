@@ -398,8 +398,11 @@ paths:
         Exchange a refresh token for a new access token.
         The refresh token is automatically rotated (a new one is issued).
 
-        **Token Reuse Detection**: If a refresh token is reused after rotation,
-        all tokens for that user are revoked as a security measure.
+        **Retry**: If the reply is lost, the same refresh token can be sent again
+        within 60 seconds of being rotated, unless the user has since logged out.
+
+        **Token Reuse Detection**: If a refresh token is reused after that,
+        all tokens from the same sign-in are revoked as a security measure.
       operationId: refreshToken
       requestBody:
         required: true
@@ -464,7 +467,7 @@ paths:
       tags:
         - Authentication
       summary: Logout (revoke refresh token)
-      description: Revokes a specific refresh token, logging out from one device
+      description: Revokes every refresh token from the same sign-in, logging out from one device
       operationId: logout
       requestBody:
         required: true

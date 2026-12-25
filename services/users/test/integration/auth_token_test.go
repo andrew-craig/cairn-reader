@@ -64,10 +64,28 @@ func TestAuthService_TokenRefresh_Integration(t *testing.T) {
 		// Verify new access token is valid
 		claims := env.ValidateAccessToken(t, refreshResponse.AccessToken)
 		assert.Equal(t, userID.String(), claims.Subject)
+	})
 
-		// Verify old refresh token cannot be reused (token rotation)
-		_, err = authService.RefreshAccessToken(ctx, oldRefreshToken, "", "")
-		assert.Error(t, err) // Should fail due to token reuse detection or not found
+	t.Run("Retry after a lost reply", func(t *testing.T) {
+		email := testutil.RandomEmail()
+		password := "TestPass123!"
+		userID, _ := env.CreateTestUser(t, email, password)
+		defer env.CleanupTestUser(t, userID)
+
+		loginResponse, err := authService.Login(ctx, email, password, "", "")
+		require.NoError(t, err)
+
+		lost, err := authService.RefreshAccessToken(ctx, loginResponse.RefreshToken, "", "")
+		require.NoError(t, err)
+
+		retry, err := authService.RefreshAccessToken(ctx, loginResponse.RefreshToken, "", "")
+		require.NoError(t, err)
+
+		// Both the lost replacement and the retried one are valid
+		_, err = authService.RefreshAccessToken(ctx, retry.RefreshToken, "", "")
+		assert.NoError(t, err)
+		_, err = authService.RefreshAccessToken(ctx, lost.RefreshToken, "", "")
+		assert.NoError(t, err)
 	})
 
 	t.Run("Refresh with invalid token", func(t *testing.T) {
@@ -148,8 +166,10 @@ func TestAuthService_TokenRefresh_Integration(t *testing.T) {
 		response1, err := authService.RefreshAccessToken(ctx, refreshToken, "", "")
 		require.NoError(t, err)
 
-		// Wait to ensure we're outside grace period
-		time.Sleep(6 * time.Second)
+		// Move the rotation outside the 60-second retry window
+		_, err = env.DB.Pool.Exec(ctx,
+			"UPDATE refresh_tokens SET rotated_at = rotated_at - INTERVAL '61 seconds' WHERE user_id = $1 AND rotated_at IS NOT NULL", userID)
+		require.NoError(t, err)
 
 		// Second refresh with same old token - should detect reuse
 		response2, err := authService.RefreshAccessToken(ctx, refreshToken, "", "")
@@ -204,6 +224,35 @@ func TestAuthService_Logout_Integration(t *testing.T) {
 		// Try to use refresh token after logout
 		_, err = authService.RefreshAccessToken(ctx, refreshToken, "", "")
 		assert.Error(t, err) // Should fail - token revoked
+	})
+
+	t.Run("Logout ends the sign-in for a retried refresh", func(t *testing.T) {
+		email := testutil.RandomEmail()
+		password := "TestPass123!"
+		userID, _ := env.CreateTestUser(t, email, password)
+		defer env.CleanupTestUser(t, userID)
+
+		loginResponse, err := authService.Login(ctx, email, password, "", "")
+		require.NoError(t, err)
+		otherDevice, err := authService.Login(ctx, email, password, "", "")
+		require.NoError(t, err)
+
+		lost, err := authService.RefreshAccessToken(ctx, loginResponse.RefreshToken, "", "")
+		require.NoError(t, err)
+		retry, err := authService.RefreshAccessToken(ctx, loginResponse.RefreshToken, "", "")
+		require.NoError(t, err)
+
+		require.NoError(t, authService.Logout(ctx, retry.RefreshToken))
+
+		// Still inside the retry window, but the sign-in is over
+		_, err = authService.RefreshAccessToken(ctx, loginResponse.RefreshToken, "", "")
+		assert.ErrorIs(t, err, services.ErrTokenReused)
+		_, err = authService.RefreshAccessToken(ctx, lost.RefreshToken, "", "")
+		assert.ErrorIs(t, err, services.ErrTokenReused)
+
+		// Other sign-ins are untouched
+		_, err = authService.RefreshAccessToken(ctx, otherDevice.RefreshToken, "", "")
+		assert.NoError(t, err)
 	})
 
 	t.Run("Logout with invalid token", func(t *testing.T) {
@@ -285,6 +334,23 @@ func TestAuthService_LogoutAll_Integration(t *testing.T) {
 			_, err := authService.RefreshAccessToken(ctx, token, "", "")
 			assert.Error(t, err, "Token %d should be revoked", i)
 		}
+	})
+
+	t.Run("Logout all refuses a refresh retry", func(t *testing.T) {
+		email := testutil.RandomEmail()
+		password := "TestPass123!"
+		userID, _ := env.CreateTestUser(t, email, password)
+		defer env.CleanupTestUser(t, userID)
+
+		loginResponse, err := authService.Login(ctx, email, password, "", "")
+		require.NoError(t, err)
+		_, err = authService.RefreshAccessToken(ctx, loginResponse.RefreshToken, "", "")
+		require.NoError(t, err)
+
+		require.NoError(t, authService.LogoutAll(ctx, userID))
+
+		_, err = authService.RefreshAccessToken(ctx, loginResponse.RefreshToken, "", "")
+		assert.ErrorIs(t, err, services.ErrTokenReused)
 	})
 
 	t.Run("Logout all with no active sessions", func(t *testing.T) {
