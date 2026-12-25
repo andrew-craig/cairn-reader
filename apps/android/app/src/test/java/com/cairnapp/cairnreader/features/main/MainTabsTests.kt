@@ -9,6 +9,7 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -141,7 +142,7 @@ class MainTabsTests {
             navigation.navigate(navigation.top, Route.Article(storedArticle("a1").copy(title = "One")))
         }
 
-        compose.onNodeWithText("One").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Archive").assertIsDisplayed()
         tab("Reads").assertDoesNotExist()
         pressBack()
         tab("Reads").assertIsSelected()

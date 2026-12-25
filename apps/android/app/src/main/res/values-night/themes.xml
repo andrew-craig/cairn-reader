@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A dark parent for its `isLightTheme`, which is what a WebView (the reader) answers
+     `prefers-color-scheme` from. -->
+<resources>
+    <style name="Theme.CairnReader" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+    </style>
+</resources>
