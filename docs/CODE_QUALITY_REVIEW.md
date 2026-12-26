@@ -4,6 +4,8 @@
 **Scope:** Full repository — four Go backend services (users, read/content, read/fetcher, read/email; the since-removed explore service is covered in [the archive](/docs/archive/explore_code_quality_findings.md)), shared `pkg/`, the self-host binary, and the React Native mobile + React web front-ends.
 **Method:** Seven parallel focused reviews, one per area, each verifying findings against source (a subset were confirmed with throwaway tests). This document is the coordinator's consolidation.
 
+> This is a dated record. The React Native app (`apps/mobile`) it reviews has since been removed; the mobile apps are now native (`apps/ios`, `apps/android`).
+
 ---
 
 ## Executive summary

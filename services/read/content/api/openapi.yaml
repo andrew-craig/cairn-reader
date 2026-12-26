@@ -117,7 +117,7 @@ paths:
       summary: Detect URL type
       description: |
         Determines if a URL is an RSS/Atom feed or a web page. This is a non-blocking operation
-        with a 20-second timeout. Used by mobile apps to provide smart URL submission (e.g.,
+        with a 20-second timeout. Used by the iOS, Android and web apps to provide smart URL submission (e.g.,
         showing "Add Feed" vs "Add" button).
 
         Also accepts a social handle (`@user@host` or `user@host` for ActivityPub servers such
@@ -192,7 +192,7 @@ paths:
         - URL Detection
       summary: Discover feeds for a page URL
       description: |
-        Discovers RSS/Atom feeds associated with a given page URL. Used by mobile apps to
+        Discovers RSS/Atom feeds associated with a given page URL. Used by the iOS, Android and web apps to
         power the "Find feed" button: given a website URL, scan the page for feed links
         and probe common feed locations.
 

@@ -1,6 +1,6 @@
 # Testing Guide
 
-This document provides comprehensive testing guidelines for the Cairn backend services, including unit tests, integration tests, and end-to-end tests.
+This document provides comprehensive testing guidelines for the Cairn backend services and client apps, including unit tests, integration tests, and end-to-end tests.
 
 ## Table of Contents
 
@@ -17,6 +17,8 @@ This document provides comprehensive testing guidelines for the Cairn backend se
   - [Self-host binary and shared packages](#self-host-binary-and-shared-packages)
   - [Web App](#web-app)
   - [iOS App](#ios-app)
+  - [Android App](#android-app)
+  - [KOReader Plugin](#koreader-plugin)
 - [Test Helpers and Utilities](#test-helpers-and-utilities)
 - [CI/CD Integration](#cicd-integration)
 - [Troubleshooting](#troubleshooting)
@@ -749,13 +751,13 @@ go tool cover -func=coverage.out | grep total
 
 ## Summary
 
-This guide provides comprehensive testing documentation for Cairn backend services:
+This guide covers testing for the Cairn backend services and client apps:
 
 - **Unit Tests**: Fast, isolated tests (default mode)
 - **Integration Tests**: Real database tests (requires Docker)
 - **E2E Tests**: Full workflow validation (requires all services)
 
-**Quick Commands**:
+**Quick Commands** (Go; the apps' commands are under [Service-Specific Testing](#service-specific-testing)):
 
 ```bash
 # Unit tests only

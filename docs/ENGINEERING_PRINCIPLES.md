@@ -465,7 +465,7 @@ func (v *Validator) ValidateToken(tokenString string) (*Claims, error) {
 
 ### Database (PostgreSQL)
 
-**PostgreSQL Version:** 16-alpine
+**PostgreSQL Version:** 18 (`postgres:18-alpine` in the compose files)
 
 **Why PostgreSQL?**
 - **Reliability:** ACID compliance, proven at scale
@@ -535,7 +535,7 @@ services/{service}/
 
 **Package Rules:**
 1. **`internal/`** - Service-specific code, cannot be imported by other services
-2. **`pkg/`** (repo root, one Go module per package: `api`, `auth`, `config`, `env`, `errors`, `logging`, `middleware`, `models`, `rss`) - Reusable code shared across services
+2. **`pkg/`** (repo root; `api`, `auth`, `config`, `logging`, `middleware`, `models` and `rss` are Go modules of their own, `env` and `errors` belong to the root module) - Reusable code shared across services
 3. **`cmd/`** - Application entry points (main.go files)
 
 **Import Order:**
@@ -1111,11 +1111,11 @@ go test -v ./internal/services
 go test -v ./internal/services -run TestLogin_Success
 
 # Integration tests only
-make test-integration
-go test -v ./... -run Integration
+make test-integration   # services/users only
+go test -tags=integration -v ./...
 ```
 
-**CI Requirements (when implemented):**
+**CI Requirements** (workflows are listed in [TESTING.md](TESTING.md#cicd-integration)):
 - All tests must pass before merge
 - Coverage must not decrease
 - No skipped tests without explanation
@@ -1141,7 +1141,7 @@ go test -v ./... -run Integration
 Before requesting review, ensure:
 
 **✅ Code Quality:**
-- [ ] All tests pass (`make test` for Go, `npm test` for web, `./gradlew testDebugUnitTest` for Android)
+- [ ] All tests pass (`make test` for Go, `npm test` for web, `./gradlew testDebugUnitTest` for Android, `busted` for the KOReader plugin; CI runs the iOS tests)
 - [ ] Code is formatted (`make fmt` for Go, `npm run lint` for web)
 - [ ] No commented-out code or debug statements
 - [ ] No hardcoded credentials or secrets

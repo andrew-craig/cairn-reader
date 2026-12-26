@@ -131,7 +131,7 @@ make docker-run              # Run in Docker container
 ```
 ┌──────────────────────────────────────────────────────┐
 │              Client Applications                      │
-│        (Mobile App, Web App, etc.)                   │
+│        (iOS, Android, Web, KOReader plugin)          │
 └────────────────────┬─────────────────────────────────┘
                      │ HTTPS
                      ▼
@@ -154,7 +154,7 @@ make docker-run              # Run in Docker container
 
        ┌──────────────────────────────┐
        │   Other Services             │
-       │   (Content, Read)   │
+       │   (Content, Email Ingest)    │
        │                              │
        │   Validate JWT independently │
        │   using public key from Vault│
@@ -207,7 +207,7 @@ services/users/
 │   │   ├── email_verification_service.go
 │   │   └── audit.go         # Audit logging helpers
 │   └── validation/          # Input validation (email)
-├── migrations/             # Database migrations (golang-migrate up/down pairs, 000001-000008; embed.go embeds them)
+├── migrations/             # Database migrations (golang-migrate up/down pairs, 000001-000009; embed.go embeds them)
 │   ├── 000001_create_users_table.up.sql
 │   ├── 000001_create_users_table.down.sql
 │   └── ...
@@ -647,10 +647,10 @@ make migrate-version
 **Create new migration**:
 ```bash
 # Add a numbered up/down pair to migrations/ (golang-migrate convention)
-# migrations/000009_add_new_column.up.sql
+# migrations/000010_add_new_column.up.sql
 ALTER TABLE users ADD COLUMN new_column TEXT;
 
-# migrations/000009_add_new_column.down.sql
+# migrations/000010_add_new_column.down.sql
 ALTER TABLE users DROP COLUMN new_column;
 ```
 
@@ -936,11 +936,11 @@ paths:
 
 **1. Create migration files** (golang-migrate up/down pair):
 ```sql
--- migrations/000009_add_display_name.up.sql
+-- migrations/000010_add_display_name.up.sql
 ALTER TABLE users ADD COLUMN display_name VARCHAR(255);
 ```
 ```sql
--- migrations/000009_add_display_name.down.sql
+-- migrations/000010_add_display_name.down.sql
 ALTER TABLE users DROP COLUMN display_name;
 ```
 
@@ -1079,7 +1079,7 @@ curl -H "X-Vault-Token: dev-root-token" \
 
 **What Vault is used for:**
 - Generates and stores RS256 JWT signing keys (2048-bit RSA)
-- Distributes JWT public key to other services (Content, Read)
+- Distributes JWT public key to other services (Content, Email Ingest)
 - Enables key rotation without service downtime
 - Secure secret storage in production
 
@@ -1144,7 +1144,7 @@ The centralized Docker Compose setup ([infrastructure/docker/dev/docker-compose.
 - Rotate on each use (issue new token)
 - Track device_info and ip_address
 - Implement token reuse detection
-- Revoke all tokens on suspected compromise
+- Revoke the whole token family on suspected compromise
 
 **Transport Security**:
 - HTTPS required on all `/api/v1/*` routes (`RequireHTTPS` middleware: TLS or `X-Forwarded-Proto: https`)
@@ -1271,7 +1271,7 @@ github.com/golang/mock                 // Interface mocking for tests
 
 ### Future Enhancements
 
-Note: Email verification, password reset, refresh token reuse detection, and account lockout after failed attempts are already implemented (see API Endpoints and Data Models above) - they are not listed here.
+Note: Email verification tokens (no email is sent yet), refresh token reuse detection, account lockout after failed attempts and audit logging are already implemented, so they are not listed here. Password reset is not implemented (see API Endpoints above).
 
 **Medium Priority**:
 - Multi-factor authentication (MFA)
@@ -1280,7 +1280,6 @@ Note: Email verification, password reset, refresh token reuse detection, and acc
 
 **Low Priority**:
 - Remember device functionality
-- Audit logging
 - Advanced rate limiting (Redis-based)
 - Metrics and observability
 
