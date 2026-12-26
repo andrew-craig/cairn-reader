@@ -496,7 +496,6 @@ Password reset (`/forgot-password`, `/reset-password`) is not implemented — se
 **User Management Endpoints** (all under `/api/v1/user`, all require JWT authentication):
 ```
 GET    /api/v1/user/{user_id}            # Get user profile
-PATCH  /api/v1/user/{user_id}            # Update user email
 POST   /api/v1/user/{user_id}/upgrade    # Add email/password to a mobile-only account
 PUT    /api/v1/user/{user_id}/password   # Change password
 DELETE /api/v1/user/{user_id}            # Delete account and all associated data

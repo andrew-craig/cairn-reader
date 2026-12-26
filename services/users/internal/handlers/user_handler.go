@@ -23,11 +23,6 @@ func NewUserHandler(userService services.UserService) *UserHandler {
 	}
 }
 
-// UpdateUserRequest represents the request body for updating a user
-type UpdateUserRequest struct {
-	Email *string `json:"email"`
-}
-
 // ChangePasswordRequest represents the request body for changing a password
 type ChangePasswordRequest struct {
 	CurrentPassword string `json:"current_password"`
@@ -62,54 +57,6 @@ func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 	user, err := h.userService.GetUser(r.Context(), requestingUserID, targetUserID)
 	if err != nil {
 		writeServiceError(w, r, err, "failed to retrieve user")
-		return
-	}
-
-	api.WriteSuccess(w, http.StatusOK, user, "v1")
-}
-
-// UpdateUser handles PATCH /api/v1/user/{user_id}
-// Updates user profile information
-func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
-	// Get authenticated user ID from context
-	requestingUserID, err := auth.GetUserIDOrError(r.Context())
-	if err != nil {
-		api.WriteError(w, http.StatusUnauthorized, api.ErrCodeUnauthorized, "authentication required", nil, "v1")
-		return
-	}
-
-	// Parse target user ID from URL parameter
-	targetUserIDStr := chi.URLParam(r, "user_id")
-	targetUserID, err := uuid.Parse(targetUserIDStr)
-	if err != nil {
-		api.WriteError(w, http.StatusBadRequest, api.ErrCodeBadRequest, "invalid user ID format", nil, "v1")
-		return
-	}
-
-	// Parse request body
-	var req UpdateUserRequest
-	if err := decodeJSONBody(w, r, &req); err != nil {
-		return
-	}
-
-	// Validate that at least one field is being updated
-	if req.Email == nil {
-		api.WriteError(w, http.StatusBadRequest, api.ErrCodeBadRequest, "no fields to update", nil, "v1")
-		return
-	}
-
-	// RFC 5322 email validation if provided
-	if req.Email != nil {
-		if err := validation.ValidateEmail(*req.Email); err != nil {
-			api.WriteError(w, http.StatusBadRequest, api.ErrCodeBadRequest, "invalid email format", nil, "v1")
-			return
-		}
-	}
-
-	// Update user (service layer handles authorization)
-	user, err := h.userService.UpdateUser(r.Context(), requestingUserID, targetUserID, req.Email)
-	if err != nil {
-		writeServiceError(w, r, err, "failed to update user")
 		return
 	}
 

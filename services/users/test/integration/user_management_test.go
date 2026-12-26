@@ -82,103 +82,6 @@ func TestUserService_GetUser_Integration(t *testing.T) {
 	})
 }
 
-func TestUserService_UpdateUser_Integration(t *testing.T) {
-	// Wait for dependencies
-	testutil.WaitForDatabase(t, 30*time.Second)
-	testutil.WaitForVault(t, 30*time.Second)
-
-	// Setup test environment
-	env := testutil.SetupTestEnvironment(t)
-	defer env.Cleanup(t)
-	defer env.CleanupAllTestData(t)
-
-	// Initialize user service
-	userService := services.NewUserService(services.UserServiceConfig{
-		UserRepo:          env.UserRepo,
-		RefreshTokenRepo:  env.TokenRepo,
-		PasswordHasher:    env.PasswordHash,
-		PasswordMinLength: 8,
-		RequireComplexity: true,
-	})
-
-	ctx := context.Background()
-
-	t.Run("Update email with authorization", func(t *testing.T) {
-		// Create user
-		oldEmail := testutil.RandomEmail()
-		password := "TestPass123!"
-		userID, _ := env.CreateTestUser(t, oldEmail, password)
-		defer env.CleanupTestUser(t, userID)
-
-		// Update email
-		newEmail := testutil.RandomEmail()
-		user, err := userService.UpdateUser(ctx, userID, userID, &newEmail)
-		require.NoError(t, err)
-		assert.NotNil(t, user)
-		assert.Equal(t, newEmail, *user.Email)
-
-		// Verify in database
-		dbUser, err := env.UserRepo.GetUserByID(ctx, userID)
-		require.NoError(t, err)
-		assert.Equal(t, newEmail, *dbUser.Email)
-	})
-
-	t.Run("Update email without authorization", func(t *testing.T) {
-		// Create two users
-		email1 := testutil.RandomEmail()
-		password := "TestPass123!"
-		userID1, _ := env.CreateTestUser(t, email1, password)
-		defer env.CleanupTestUser(t, userID1)
-
-		email2 := testutil.RandomEmail()
-		userID2, _ := env.CreateTestUser(t, email2, password)
-		defer env.CleanupTestUser(t, userID2)
-
-		// Try to update user2 as user1
-		newEmail := testutil.RandomEmail()
-		user, err := userService.UpdateUser(ctx, userID2, userID1, &newEmail)
-		assert.Error(t, err)
-		assert.Nil(t, user)
-		assert.Equal(t, services.ErrUnauthorized, err)
-
-		// Verify email was not changed
-		dbUser, err := env.UserRepo.GetUserByID(ctx, userID2)
-		require.NoError(t, err)
-		assert.Equal(t, email2, *dbUser.Email)
-	})
-
-	t.Run("Update to duplicate email", func(t *testing.T) {
-		// Create two users
-		email1 := testutil.RandomEmail()
-		password := "TestPass123!"
-		userID1, _ := env.CreateTestUser(t, email1, password)
-		defer env.CleanupTestUser(t, userID1)
-
-		email2 := testutil.RandomEmail()
-		userID2, _ := env.CreateTestUser(t, email2, password)
-		defer env.CleanupTestUser(t, userID2)
-
-		// Try to update user2 email to user1's email
-		user, err := userService.UpdateUser(ctx, userID2, userID2, &email1)
-		assert.Error(t, err)
-		assert.Nil(t, user)
-		assert.Equal(t, services.ErrAccountExists, err)
-	})
-
-	t.Run("Update with nil email", func(t *testing.T) {
-		// Create user
-		email := testutil.RandomEmail()
-		password := "TestPass123!"
-		userID, _ := env.CreateTestUser(t, email, password)
-		defer env.CleanupTestUser(t, userID)
-
-		// Try to update with nil email
-		user, err := userService.UpdateUser(ctx, userID, userID, nil)
-		assert.Error(t, err)
-		assert.Nil(t, user)
-	})
-}
-
 func TestUserService_UpgradeAccount_Integration(t *testing.T) {
 	// Wait for dependencies
 	testutil.WaitForDatabase(t, 30*time.Second)
@@ -498,17 +401,11 @@ func TestUserService_EndToEnd_Integration(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, userID, loginResponse.User.ID)
 
-		// Step 5: Update email
-		newEmail := testutil.RandomEmail()
-		updatedUser, err := userService.UpdateUser(ctx, userID, userID, &newEmail)
-		require.NoError(t, err)
-		assert.Equal(t, newEmail, *updatedUser.Email)
-
-		// Step 6: Delete account
+		// Step 5: Delete account
 		err = userService.DeleteUser(ctx, userID, userID)
 		require.NoError(t, err)
 
-		// Step 7: Verify account is deleted
+		// Step 6: Verify account is deleted
 		_, err = env.UserRepo.GetUserByID(ctx, userID)
 		assert.Error(t, err)
 	})
@@ -527,18 +424,12 @@ func TestUserService_EndToEnd_Integration(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, user.IsEmailOnly())
 
-		// Step 3: Update email
-		newEmail := testutil.RandomEmail()
-		updatedUser, err := userService.UpdateUser(ctx, userID, userID, &newEmail)
-		require.NoError(t, err)
-		assert.Equal(t, newEmail, *updatedUser.Email)
-
-		// Step 4: Login with new email
-		loginResponse, err := authService.Login(ctx, newEmail, password, "", "")
+		// Step 3: Login with email
+		loginResponse, err := authService.Login(ctx, email, password, "", "")
 		require.NoError(t, err)
 		assert.Equal(t, userID, loginResponse.User.ID)
 
-		// Step 5: Delete account
+		// Step 4: Delete account
 		err = userService.DeleteUser(ctx, userID, userID)
 		require.NoError(t, err)
 	})

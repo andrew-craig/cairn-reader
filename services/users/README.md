@@ -134,10 +134,11 @@ The service will start on port 8080 (or the `PORT` you set). The dev docker-comp
 ### User Management
 
 - `GET /api/v1/user/{user_id}` - Retrieve user profile (authenticated)
-- `PATCH /api/v1/user/{user_id}` - Update user profile (authenticated)
 - `POST /api/v1/user/{user_id}/upgrade` - Add email and password to mobile-only account
 - `PUT /api/v1/user/{user_id}/password` - Change password (authenticated)
 - `DELETE /api/v1/user/{user_id}` - Delete user account (authenticated)
+
+Changing an account's email address is not supported at present.
 
 Request/response schemas are in [api/openapi.yaml](api/openapi.yaml). `/api/v1/*` requires HTTPS (TLS or `X-Forwarded-Proto: https`), so add `-H "X-Forwarded-Proto: https"` to direct `curl` calls. Default password rules require upper, lower, digit and special characters.
 
@@ -168,13 +169,6 @@ curl -X POST \
 
 # Get user profile (requires auth)
 curl -H "Authorization: Bearer <JWT>" \
-  http://localhost:8082/api/v1/user/{user_id}
-
-# Update user profile (requires auth)
-curl -X PATCH \
-  -H "Authorization: Bearer <JWT>" \
-  -H "Content-Type: application/json" \
-  -d '{"email":"newemail@example.com"}' \
   http://localhost:8082/api/v1/user/{user_id}
 
 # Delete user account (requires auth)
