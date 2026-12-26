@@ -212,7 +212,7 @@ flowchart TB
 ### Authentication and Session Handling
 
 - `AuthService` is the `@cairn/shared` implementation. The web app wires in a `localStorage` storage adapter and uses email/password login only — there is no device-ID login.
-- Tokens (`access_token`, `refresh_token`, `expires_at`, `user`) are cached both in static class fields and `localStorage`, so any tab reload rehydrates the session via `AuthService.initialize()`.
+- The session (`access_token`, `refresh_token`, `expires_at`, `user`) is stored in `localStorage` and shared by all tabs. Tokens are read from there for each call, never kept in memory; only the tab's current user is, which `AuthService.initialize()` loads on startup.
 - `AuthService.fetchWithAuth()` is the single choke point every authenticated service call goes through: it proactively refreshes a token expiring within 5 minutes, and reactively retries once on an HTTP 401 before giving up and clearing the session.
 - `AuthContext` wraps the router, exposes `{ user, isAuthenticated, isLoading, login, logout }`, and subscribes to `AuthService.onAuthStateChange` so a token wipe triggered deep inside a service call (e.g. a failed refresh) is reflected in the UI and redirects to `/login` via the `RequireAuth` route guard.
 - Unlike the native apps and the KOReader plugin, the web app has no runtime UI to change the backend URL.

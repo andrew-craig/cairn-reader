@@ -66,7 +66,7 @@ The web app uses `AuthService` from `apps/shared` and the same User Service endp
 1. **Email/password login** — `POST /api/v1/auth/login`.
 2. **Email/password registration** — `POST /api/v1/auth/register`.
 3. **Token refresh** — `POST /api/v1/auth/refresh`, proactive (5-minute expiry buffer) plus reactive on 401, mirroring `AuthService.ensureValidToken` / `refreshAccessToken`.
-4. **Logout** — `POST /api/v1/auth/logout` (revokes refresh token), then clear local tokens.
+4. **Logout** — clear local tokens, then `POST /api/v1/auth/logout` (revokes refresh token).
 5. **Change password** — `PUT /api/v1/user/{id}/password`.
 
 ### Explicitly excluded
@@ -86,6 +86,11 @@ The web app uses `AuthService` from `apps/shared` and the same User Service endp
   existing services issue bearer tokens in JSON rather than setting cookies.
 - The auth state must be exposed via an `AuthContext` (`user`, `isAuthenticated`, `isLoading`, `login`, `logout`) that
   listens for a token wipe and logs the user out.
+- **Several tabs** share the one stored session. Tokens are read from `localStorage` for each call, never kept in
+  memory, so a tab always uses the tokens another tab refreshed. There is no lock between tabs: the User Service accepts
+  a just-replaced refresh token for 60 seconds, and a tab discards its refresh result if the stored session changed
+  meanwhile. After a logout (or a switch of account) in one tab, the others keep what is on screen, make no further
+  authenticated calls, and go to login when they next try to.
 
 ### Unauthenticated state
 
