@@ -4,14 +4,14 @@
 
 This document specifies requirements for a **desktop web application** for Cairn, a read-it-later product. The web app delivers the same core experience as the existing mobile apps (`apps/ios`, native Swift/SwiftUI; `apps/android`, native Kotlin/Compose) — saving and reading long-form content — optimized for desktop browsers and larger viewports.
 
-The guiding principle is **maximum reuse of the mobile app**: its feature set, backend service contracts, data models, service-layer logic, design tokens, and information architecture should be carried over directly. The web app is a new **presentation layer** over the same backend, not a new product.
+The guiding principle is **maximum reuse of the mobile apps**: their feature set, backend service contracts, data models, service-layer logic, design tokens, and information architecture should be carried over directly. The web app is a new **presentation layer** over the same backend, not a new product.
 
 ### Goals
 
 - Provide a full-featured reading experience in the browser on desktop (and degrade gracefully to tablet/mobile widths).
-- Reach feature parity with the mobile app's authenticated experience.
-- Reuse the mobile app's backend integration contracts and data transforms verbatim wherever possible, so a single backend serves both clients.
-- Match the mobile app's visual identity (typography, color, spacing) so the two clients feel like one product.
+- Reach feature parity with the mobile apps' authenticated experience.
+- Use the same backend contracts as the mobile apps, so a single backend serves every client.
+- Match the mobile apps' visual identity (typography, color, spacing) so the clients feel like one product.
 
 ### Non-Goals (initial release)
 
@@ -23,7 +23,7 @@ The guiding principle is **maximum reuse of the mobile app**: its feature set, b
 
 ## Shared code
 
-The framework-agnostic layers (types, auth and server-URL logic parameterized over a storage adapter) live in the `apps/shared` workspace. See [docs/decisions/web-app-adr.md](../decisions/web-app-adr.md).
+The framework-agnostic layers (types, auth and server-URL logic parameterized over a storage adapter) live in the `apps/shared` workspace, which only the web app uses: the native apps have their own Swift and Kotlin versions of the same rules. See [docs/decisions/web-app-adr.md](../decisions/web-app-adr.md).
 
 ## Technology Stack
 
@@ -33,7 +33,7 @@ The framework-agnostic layers (types, auth and server-URL logic parameterized ov
 - **Routing**: A standard client-side router (e.g. React Router). The screen graph below maps 1:1 to routes.
 - **Styling**: CSS. Colors are generated from `design/tokens/colors.json`, the palette shared with the mobile apps.
 - **HTML article rendering**: Render `cleaned_html` directly in the DOM. Content **must be sanitized** before injection (see Security).
-- **Fonts**: Inter (body/UI) and Crimson Pro (headings), matching mobile.
+- **Fonts**: Inter (UI and headings), Atkinson Hyperlegible Next (article body) and Crimson Pro (brand).
 
 The app is a **single-page authenticated client** that calls the existing Cairn
 backend over REST with JWT bearer auth.
@@ -42,24 +42,24 @@ backend over REST with JWT bearer auth.
 
 ```
 Desktop Browser (React SPA)
-  → REST + JWT bearer  →  Existing Cairn backend (cairnreader.app by default)
+  → REST + JWT bearer  →  Existing Cairn backend (same origin by default)
                           ├── User Service   (auth, account)
                           └── Read Service    (content, subscriptions, newsletters)
 ```
 
-- The web app uses the **same base URL and endpoints** as mobile (default
-  `https://cairnreader.app`, configurable). All endpoints are unchanged.
+- The web app uses the **same endpoints** as the mobile apps, on its own origin by default
+  (see [Configuration](#configuration)).
 - Authentication is JWT bearer (RS256), identical to mobile: access token + refresh
   token, with proactive refresh and 401-retry fallback.
 - No new backend, no new database access. The web app is a pure API consumer.
 
 ### CORS dependency
 
-Browsers enforce CORS; the mobile app (native `fetch`) does not. The backend services **must** return appropriate `Access-Control-Allow-Origin` (and related) headers for the web app's origin(s), and handle preflight `OPTIONS` for the authenticated `Authorization`-header requests. If CORS is not already configured for a browser origin, that is a backend prerequisite and must be tracked as a dependency (see Dependencies). This is the single most likely integration blocker.
+Browsers enforce CORS; native apps do not. The backend services **must** return appropriate `Access-Control-Allow-Origin` (and related) headers for the web app's origin(s), and handle preflight `OPTIONS` for the authenticated `Authorization`-header requests. If CORS is not already configured for a browser origin, that is a backend prerequisite and must be tracked as a dependency (see Dependencies). This is the single most likely integration blocker.
 
 ## Authentication Requirements
 
-The web app reuses the mobile `AuthService` logic and the same User Service endpoints, with one deliberate difference: **no device-ID login**.
+The web app uses `AuthService` from `apps/shared` and the same User Service endpoints as the mobile apps, with one deliberate difference: **no device-ID login**.
 
 ### Supported flows
 
@@ -84,9 +84,8 @@ The web app reuses the mobile `AuthService` logic and the same User Service endp
   (see Security) is mandatory. The trade-off vs. httpOnly cookies should be recorded
   as an explicit decision; `localStorage` is the pragmatic reuse path because the
   existing services issue bearer tokens in JSON rather than setting cookies.
-- The auth state must be exposed via an `AuthContext` equivalent with the same shape
-  as mobile (`user`, `isAuthenticated`, `isLoading`, `login`, `logout`) and the same
-  "clear tokens → broadcast logout" listener behavior.
+- The auth state must be exposed via an `AuthContext` (`user`, `isAuthenticated`, `isLoading`, `login`, `logout`) that
+  listens for a token wipe and logs the user out.
 - **Several tabs** share the one stored session. Tokens are read from `localStorage` for each call, never kept in
   memory, so a tab always uses the tokens another tab refreshed. There is no lock between tabs: the User Service accepts
   a just-replaced refresh token for 60 seconds, and a tab discards its refresh result if the stored session changed
@@ -95,65 +94,63 @@ The web app reuses the mobile `AuthService` logic and the same User Service endp
 
 ### Unauthenticated state
 
-When not authenticated, the app shows the login/register screen (mirroring
-`RootNavigator`, which renders `LoginScreen` when `!isAuthenticated`). All
+When not authenticated, the app shows the login/register screen. All
 authenticated routes redirect to login when there is no valid session.
 
 ## Information Architecture & Navigation
 
-The mobile app uses a bottom tab bar (`Feed`, `Reads`, `You`) plus a stack of
+The mobile apps use a bottom tab bar (`Feed`, `Reads`, `You`) plus a stack of
 detail/secondary screens. The web app preserves the **same screen graph** but maps
-the primary navigation to a persistent **left sidebar** (or top nav bar) with the three primary destinations: **Feed**, **Reads**, **You**. This replaces `CustomTabBar`. Removed: Explore (see [docs/archive/explore_web_app_requirements.md](../archive/explore_web_app_requirements.md)).
+the primary navigation to a persistent **left sidebar** (or top nav bar) with the three primary destinations: **Feed**, **Reads**, **You**. Removed: Explore (see [docs/archive/explore_web_app_requirements.md](../archive/explore_web_app_requirements.md)).
 
 Feed and Reads are the two lists described in `docs/product_requirements.md`; each is the same article list filtered by `list`.
 
 The top quick-actions bar (add, search) will remain at the top of the list:
-- Actions are right-aligned icon buttons using mobile's Ionicons: search (`search-outline`) and, on Reads only, add link (`add-outline`).
+- Actions are right-aligned icon buttons: search and, on Reads only, add link.
 - Clicking the round search button morphs it into a pill-shaped search field: its border appears, then it stretches leftwards to fill the space, the search icon moving to the leading position and a close (✕) button appearing where the icon was. The ✕ (or Escape) reverses the morph and returns to the full list.
 
-The sub-sections of the You page (Account, RSS, Newsletters, Bookmarks, About) will be shown as sub-items in the left navigation menu.
+The sub-sections of the You page (Account, RSS, Social, Newsletters, Bookmarks, About) will be shown as sub-items in the left navigation menu.
 - Clicking the You item in the left nav will expand this list.
 - Clicking on an individual item (e.g. Account) will open a page for that account.
 
 ### Route map
 
-| Route | Screen (mobile equivalent) | Purpose |
+| Route | Component (`apps/web/src`) | Purpose |
 |---|---|---|
-| `/login` | `LoginScreen` | Email/password login & registration |
-| `/feed` | `FeedScreen` | The Feed list (skim) |
-| `/reads` | `ReadsScreen` | The Reads list (read or triage; default landing) |
-| `/you` | `YouScreen` | Account hub with counts & links |
-| `/feed/:id`, `/reads/:id` | `ReadArticleDetailScreen` | Full article reader |
-| `/you/account` | `AccountScreen` | Profile, change password, log out |
-| `/you/rss` | `FeedsScreen` | RSS subscriptions management, with per-source list picker |
-| `/you/newsletters` | `NewslettersScreen` | Newsletter (email-ingest) address & senders, with per-sender list picker |
-| `/you/bookmarks` | `BookmarksScreen` | Saved/bookmarked items |
-| `/you/about` | `AboutScreen` | About |
-| Add-link modal | `AddArticleScreen` / `AddLinkModal` | Add a URL (page or feed) |
-| Search (inline) | `HeaderSearch` (in `ScreenHeader`) | Live search of the current list |
+| `/login` | `Login` | Email/password login & registration |
+| `/feed` | `ArticleList` | The Feed list (skim) |
+| `/reads` | `ArticleList` | The Reads list (read or triage; default landing) |
+| `/you` | `You` | Account hub with counts & links |
+| `/feed/:id`, `/reads/:id` | `ReadArticle` | Full article reader |
+| `/you/account` | `Account` | Profile, change password, log out |
+| `/you/rss` | `Rss` | RSS subscriptions management, with per-source list picker |
+| `/you/social` | `Social` | Followed social accounts (Mastodon and other fediverse servers, Bluesky), with per-source list picker |
+| `/you/newsletters` | `Newsletters` | Newsletter (email-ingest) address & senders, with per-sender list picker |
+| `/you/bookmarks` | `Bookmarks` | Saved/bookmarked items |
+| `/you/about` | `About` | About |
+| Add-link modal | `AddLinkModal` | Add a URL (page or feed) |
+| Search (inline) | `FloatingActionBar`, `SearchResults` | Live search of the current list |
 
 Add-link presents as a **modal/overlay** on web, matching mobile; search is an inline field in the list header. Implementation of these should be lightweight as they will be improved as a fast follow.
 
 ## Functional Requirements
 
-All endpoints below already exist and are consumed by the mobile service layer; the
-web app reuses the same request/response handling and `Article` transforms.
+All endpoints below already exist and are the ones the mobile apps use. The web app calls them through
+`ReadService` (`apps/web/src/services/read.ts`), which maps responses to the `Article` type.
 
 ### FR-1: Article Lists (Feed and Reads)
 
 - Display the user's content for the selected list via `GET /api/v1/content/user/{userId}` (with the `list` filter) with
   cursor-based pagination (`ReadService.listUserContents`).
 - Support **infinite scroll / "load more"** using the returned `cursor` / `has_more`
-  (mobile `PAGE_SIZE = 20`).
+  (20 items per page).
 - Each item renders title, source/author, description/excerpt, lead image, and
   estimated reading time (`word_count / 200`), reusing the `transformToArticle`
   mapping.
 - Provide a **refresh** action that reloads the first page.
 - Clicking an item opens the article reader (`/feed/:id` or `/reads/:id`), passing along the current
-  list and index to enable in-reader navigation (mobile passes `{ article, articles,
-  currentIndex }`).
-- Reflect changes made elsewhere (archive, favorite) on return to the list, matching
-  mobile's focus-reload behavior.
+  list and index to enable in-reader navigation.
+- Reflect changes made elsewhere (archive, favorite) on return to the list.
 
 ### FR-2: Search
 
@@ -164,11 +161,11 @@ web app reuses the same request/response handling and `Article` transforms.
 
 ### FR-3: Add Link
 
-- Reuse the mobile add flow (`AddLinkModal` + `ReadService.detectURL` /
-  `discoverFeed` / `addURL`):
-  - User enters a URL.
-  - Optionally call `POST /api/v1/content/detect` (10s timeout) and
-    `POST /api/v1/content/discover-feed` (15s timeout) to classify the URL as a
+- Add flow (`AddLinkModal` + `ReadService.detectURL` / `discoverFeed` / `addURL`):
+  - User enters a URL, or a social handle such as `@user@host`.
+  - Optionally call `POST /api/v1/content/detect` (the web app gives up after 10s) and
+    `POST /api/v1/content/discover-feed` (after 15s; the server's own limit is 20s for
+    both) to classify the URL as a
     **page** vs **feed** and surface discovered feeds.
   - Submit via `POST /api/v1/content/user/{userId}` (`addURL`), which returns either
     a saved page (`type: 'page'`) or a created feed subscription (`type: 'feed'`).
@@ -177,15 +174,15 @@ web app reuses the same request/response handling and `Article` transforms.
 ### FR-4: Article Reader
 
 - Render the article from the `Article` model, using `content.cleaned_html`.
-- **Render sanitized HTML natively in the DOM** (replacing mobile's RN HTML renderer
-  / WebView). See Security for sanitization requirements.
+- **Render sanitized HTML natively in the DOM** (the native apps use a web
+  view). See Security for sanitization requirements.
 - Reading experience requirements:
-  - Comfortable measure (max content width ~65–75ch), Crimson Pro headings, Inter
-    body, generous line height — a desktop reading column, centered.
+  - Comfortable measure (max content width ~65–75ch), Inter headings, Atkinson
+    Hyperlegible Next body, generous line height — a desktop reading column, centered.
   - Display title, author/site, published date, and reading time.
   - **Reading progress / scroll position**: persist scroll position via
     `PATCH /api/v1/content/user/{userId}/{contentId}` (`scroll_position`) and restore
-    it on reopen, mirroring mobile.
+    it on reopen.
   - **Status transitions**: mark `reading` / `completed` / `archived` via the same
     PATCH endpoint (`status`).
   - **Favorite / unfavorite** via the same PATCH (`is_favorite`).
@@ -196,24 +193,25 @@ web app reuses the same request/response handling and `Article` transforms.
 ### FR-5: Per-source list choice (Feed or Reads)
 
 - Subscriptions (RSS feeds and email senders) carry a `list` of `feed` or `reads` (default `reads`).
-- The RSS and Newsletters pages show a `SourceListToggle` per source to pick its list.
+- The RSS, Social and Newsletters pages show a `SourceListToggle` per source to pick its list.
 - The Add-link modal lets the user pick the list when subscribing to a feed; saved pages always go to Reads.
 
 ### FR-6: You (Left Nav)
 
-- Clicking You in the left nav will show the `YouScreen` items as a sub-menu: **Account**, **RSS**, **Newsletters**, **Bookmarks**, **About**, and **Log out**.
+- Clicking You in the left nav will show the You items as a sub-menu: **Account**, **RSS**, **Social**, **Newsletters**, **Bookmarks**, **About**, and **Log out**.
 - Where appropriate, these items will have a count next to them in the sidebar.
 - Counts are fetched in parallel with **independent failure tolerance**
   (`Promise.allSettled`), so one failing endpoint doesn't hide the others:
-  - Subscriptions (feeds vs newsletters split by `type === 'email'`) —
+  - Subscriptions (newsletters are `type === 'email'`; feeds with `rss_data.social` set count as Social) —
     `ReadService.listAllSubscriptions` (`GET /api/v1/content/user/{userId}/subscriptions`).
   - Bookmarks total — `ReadService.listUserContents({ limit: 1 })` total count.
 - Refresh counts when re-opening the sub-menu.
 
-### FR-7: RSS (Subscriptions)
+### FR-7: RSS and Social (Subscriptions)
 
 - List the user's feed subscriptions via the unified subscriptions endpoint
-  (`listAllSubscriptions`), filtering to non-email types.
+  (`listAllSubscriptions`), filtering to non-email types. Feeds published by a social account
+  (`rss_data.social` set) are listed on the Social page, all others on the RSS page.
 - **Unsubscribe** from an RSS feed via
   `DELETE /api/v1/content/user/{userId}/subscriptions/rss/{feedId}`
   (existing items in the reading list are preserved).
@@ -227,7 +225,7 @@ web app reuses the same request/response handling and `Article` transforms.
 
 ### FR-9: Bookmarks
 
-- List bookmarked/saved items (mobile `BookmarksScreen`) using the content list
+- List bookmarked/saved items using the content list
   endpoints, in the same list layout as the Feed and Reads lists.
 
 ### FR-10: Account
@@ -239,7 +237,7 @@ web app reuses the same request/response handling and `Article` transforms.
 
 ## Data Models
 
-Reuse the mobile types unchanged. Core model (`types/article.ts`):
+Types live in `apps/shared/src/types`. Core model (`article.ts`):
 
 ```typescript
 interface Article {
@@ -262,37 +260,26 @@ interface Article {
 }
 ```
 
-Read service types (`types/read.ts`) — `UserContentResponse`, `ContentResponse`,
+Read service types (`read.ts`) — `UserContentResponse`, `ContentResponse`,
 `UnifiedSubscription`, `DetectURLResponse`, `AddURLResponse`, etc. — and auth types
-(`types/auth.ts`) are reused verbatim. The `transformToArticle` mapping carries over directly.
+(`auth.ts`) are defined there too.
 
 ## Design System
 
-Match the mobile visual identity by reusing the token *values* from
-`constants/theme.ts`.
+Match the visual identity of the mobile apps. Tokens are CSS variables in `apps/web/src/index.css`.
 
 ### Color (light / dark)
 
-| Token | Light | Dark |
-|---|---|---|
-| primary | `#0F0C0B` | `#FDFCFC` |
-| background | `#FDFCFC` | `#0F0C0B` |
-| card / floating | `#FBFAF9` | `#1C1C1E` |
-| text | `#0F0C0B` | `#FDFCFC` |
-| textSecondary | `#696563` | `#8E8E93` |
-| border / line | `#F1EFEE` | `#38383A` |
-| hover | `#EDEAE9` | `#2C2C2E` |
-| error | `#C63E06` | `#FF453A` |
-| success | `#34C759` | `#30D158` |
-| warning | `#FF9500` | `#FF9F0A` |
+The palette is `design/tokens/colors.json`, shared by the web, iOS and Android apps. The build script
+generates `apps/web/src/theme/colors.css` from it; see [design/tokens/README.md](../../design/tokens/README.md).
 
 ### Typography
 
-- **Body/UI**: Inter (400/500/600/700).
-- **Headings**: Crimson Pro (400/500/600/700).
+- **UI and headings**: Inter (400/500/600/700).
+- **Article body**: Atkinson Hyperlegible Next.
+- **Brand**: Crimson Pro (400/500/600/700).
 - Font sizes: `xs 12, sm 14, md 16, lg 18, xl 24, xxl 32`. Web may introduce
-  additional larger heading sizes for the desktop reading column, but base tokens
-  match mobile.
+  additional larger heading sizes for the desktop reading column.
 
 ### Spacing & radius
 
@@ -301,13 +288,12 @@ Match the mobile visual identity by reusing the token *values* from
 
 ### Dark mode
 
-- Follow system preference by default (mobile uses `useColorScheme`). A manual
+- Follow system preference by default, as the mobile apps do. A manual
   light/dark toggle is a desirable addition for desktop but optional for v1.
 
-### Desktop layout adaptations (replacing mobile safe-area model)
+### Desktop layout adaptations
 
-The mobile app's entire safe-area strategy (`useSafeAreaInsets`, floating tab bar,
-edge-to-edge scrolling) is **mobile-specific and does not carry over**. The web app
+The mobile apps' safe-area and floating tab bar layout does not carry over. The web app
 instead must:
 
 - Use a responsive layout with a persistent sidebar/top nav on desktop widths.
@@ -323,7 +309,7 @@ instead must:
 
 - **Primary target**: desktop browsers (≥1024px), the focus of this effort.
 - Must remain usable down to tablet (~768px).
-- At mobile widths, mirror the mobile app more closely. Note this will require a `You` page or modal that is only shown at mobile widths.
+- At mobile widths, mirror the mobile apps more closely. Note this will require a `You` page or modal that is only shown at mobile widths.
 - Latest evergreen browsers (Chrome, Firefox, Safari, Edge).
 
 ### Performance
@@ -349,30 +335,26 @@ instead must:
   tab.
 - Tokens in `localStorage` are XSS-exposed — sanitization above is the primary
   mitigation. Record the `localStorage`-vs-cookie decision explicitly.
-- All API calls require `Authorization: Bearer <token>`; never log full tokens (the
-  mobile service logs only short previews — match that).
+- All API calls require `Authorization: Bearer <token>`; never log tokens.
 - Backend **CORS** must allow the web origin (see Architecture → CORS dependency).
 
 ### Error handling
 
-- Match mobile patterns: try/catch around async calls, user-friendly error messages
+- try/catch around async calls, user-friendly error messages
   (no stack traces), graceful network-error handling.
-- On refresh failure / expired session, clear tokens and route to login (mirroring
-  `ensureValidToken` → logout broadcast).
+- On refresh failure / expired session, clear tokens and route to login.
 
 ### Configuration
 
-- Server base URL configurable, defaulting to `https://cairnreader.app`
-  (mobile `DEFAULT_SERVER_URL`), with the same normalization rules (`config/api.ts`).
-  Expose this in settings for self-hosting parity, persisted in `localStorage`.
+- The server base URL defaults to the page's own origin, so a self-hosted instance serves the
+  web app and its APIs together. `VITE_API_URL` overrides it at build time (development).
+  There is no runtime setting for it.
 
 ## Testing Requirements
 
-- **Unit tests** for reused service logic and transforms (mobile already tests
-  `read`, `storage`, `helpers`; web should retain/port these).
+- **Unit tests** for service logic and transforms, here and in `apps/shared`.
 - **Component tests** for the reader, list, add-link, and search flows.
-- Type checking (`tsc --noEmit`) and linting must pass, matching mobile's
-  `type-check` / `lint` gates.
+- Type checking (`tsc --noEmit`) and linting must pass.
 - Manual verification of auth, save, read (with scroll persistence), archive,
   favorite, delete, subscribe/unsubscribe, and newsletter-address flows
   against a running backend.
@@ -385,19 +367,20 @@ The web app sits alongside the mobile apps:
 apps/
   ios/      # native Swift/SwiftUI iOS app
   android/  # native Kotlin/Compose Android app
+  koreader/ # KOReader plugin (Lua)
   shared/   # types, auth and server-URL logic used by web
   web/      # React (Vite) desktop web app
     src/
-      config/        # api base URL (localStorage-backed)
-      constants/     # theme tokens (shared with mobile or mirrored)
-      contexts/      # AuthContext (web)
-      services/      # auth, read (reused logic, web storage adapter)
-      types/         # reused from mobile / shared package
+      components/    # web UI components (ArticleRow, AddLinkModal, Sidebar, ...)
+      contexts/      # AuthContext
+      hooks/         # shared hooks
       routes/        # route-level views (Feed/Reads list, You, Reader, ...)
-      components/     # web UI components (ArticleCard, ArticleRow, Modal, ...)
+      services/      # read, system, localStorage adapter
+      theme/         # generated colors
+      utils/         # sanitizing, entity decoding
 ```
 
-Shared types, service logic and theme tokens live in `apps/shared` (see Shared code above).
+Shared types and auth logic live in `apps/shared` (see Shared code above).
 
 ## Dependencies & Prerequisites
 
@@ -406,7 +389,7 @@ Shared types, service logic and theme tokens live in `apps/shared` (see Shared c
 2. Confirmation that existing auth/content endpoints are reachable from a
    browser origin with bearer tokens (no mobile-only assumptions).
 3. ~~Decision on shared-code strategy~~ Resolved: `apps/shared` (see Shared code above).
-4. Fonts (Inter, Crimson Pro) available for web (Google Fonts or self-hosted).
+4. Fonts (Inter, Atkinson Hyperlegible Next, Crimson Pro) loaded from Google Fonts.
 
 ## Out of Scope / Future Work
 
@@ -425,5 +408,5 @@ Shared types, service logic and theme tokens live in `apps/shared` (see Shared c
 3. **CORS**: is the backend already configured for any browser origin, or is this net
    new work to schedule first?
 4. **Default landing route**: `/reads` (the default landing list) — confirm.
-5. **Reader navigation**: replicate mobile's pass-the-list prev/next, or fetch
+5. **Reader navigation**: keep the pass-the-list prev/next, or fetch
    neighbors on demand from the reader route?

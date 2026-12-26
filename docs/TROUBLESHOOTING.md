@@ -160,7 +160,7 @@ docker compose exec cairn-db psql -U cairn_admin -d rss_fetcher_service -c \
 
 1. **Worker not running**: `docker compose ps ingest-rss-worker`, then `docker compose up -d ingest-rss-worker`. Its health port is `8086` in dev.
 
-2. **Feeds are disabled**: a feed is disabled after 7 consecutive error days (`services/read/fetcher/internal/scheduler/poll_scheduler.go`). There is no API to re-enable it; update the row:
+2. **Feeds are disabled**: a feed is disabled after 7 consecutive error days (`services/read/fetcher/internal/scheduler/poll_scheduler.go`). The apps cannot re-enable it. The Fetcher has an internal endpoint, `PATCH /api/v1/source/rss/feed/{feed_id}` with `{"enabled": true}` and the `X-Internal-API-Key` header, or update the row:
    ```sql
    SELECT id, feed_url, consecutive_error_days, last_error_message
    FROM feeds WHERE status = 'disabled';

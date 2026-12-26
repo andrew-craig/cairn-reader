@@ -301,7 +301,7 @@ vault kv get -field=value secret/jwt/private-key | head -1
 
 **Token Management**:
 - Refresh tokens are automatically rotated on each use
-- Token reuse detection triggers automatic revocation of all user tokens
+- Token reuse detection revokes the whole token family (the sign-in the token belongs to)
 - Token family tracking prevents replay attacks
 
 **Authorization**: All user-specific endpoints enforce authorization (users can only access their own data).
@@ -511,7 +511,7 @@ Password complexity (required) and the auth rate limit (10 requests per minute p
 
 ### Client Configuration
 
-The web app reads `VITE_API_URL` (build-time, optional) to pick the backend; it defaults to the page origin. See [apps/web/CLAUDE.md](../apps/web/CLAUDE.md). The iOS and Android apps read no build-time configuration and take the server URL at runtime from the login screen.
+The web app reads `VITE_API_URL` (build-time, optional) to pick the backend; it defaults to the page origin. See [apps/web/CLAUDE.md](../apps/web/CLAUDE.md). The iOS and Android apps read no build-time configuration and take the server URL at runtime from the login screen. The KOReader plugin takes it from its **Cairn > Server** menu entry. All three default to `https://cairnreader.app`.
 
 ---
 

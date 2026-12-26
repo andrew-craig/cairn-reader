@@ -80,7 +80,7 @@ curl http://localhost:8083/health/ready   # includes DB check
 
 ## URL Detection
 
-`POST /api/v1/content/detect` (JWT required, 10 second timeout) classifies a URL as `feed`, `page` or `unknown`.
+`POST /api/v1/content/detect` (JWT required, 20 second timeout) classifies a URL as `feed`, `page` or `unknown`.
 `POST /api/v1/content/discover-feed` looks for an RSS/Atom feed behind a page URL.
 
 `POST /api/v1/content/user/{user_id}` routes a submission by `type`:
