@@ -8,6 +8,10 @@
 // property on the subclass and shadow the base, silently splitting the
 // session in two. Module-level state is a true singleton however it is
 // reached.
+//
+// Tokens are never cached here. Every browser tab shares one stored session, so
+// a tab must read the current tokens from storage: another tab may have
+// refreshed them, and replaying a replaced refresh token ends the session.
 import { getServerUrl, getStorage } from '../config/api';
 import { HttpError, NetworkError } from '../utils/errors';
 import { fetchOrNetworkError } from '../utils/http';
@@ -30,10 +34,9 @@ const TOKEN_EXPIRATION_BUFFER_MS = 5 * 60 * 1000;
 
 type AuthStateListener = (isAuthenticated: boolean) => void;
 
-let accessToken: string | null = null;
-let refreshToken: string | null = null;
+// The account this tab is showing, which can differ from the stored one if the
+// user switched accounts in another tab (see getAccessToken).
 let currentUser: User | null = null;
-let expiresAt: number | null = null;
 
 let isRefreshing = false;
 let refreshPromise: Promise<void> | null = null;
@@ -81,13 +84,7 @@ export class AuthService {
   }
 
   static async initialize(): Promise<void> {
-    const storage = getStorage();
-    accessToken = await storage.getItem(ACCESS_TOKEN_KEY);
-    refreshToken = await storage.getItem(REFRESH_TOKEN_KEY);
-    const userJson = await storage.getItem(USER_KEY);
-    currentUser = userJson ? (JSON.parse(userJson) as User) : null;
-    const expiresAtStr = await storage.getItem(TOKEN_EXPIRES_AT_KEY);
-    expiresAt = expiresAtStr ? parseInt(expiresAtStr, 10) : null;
+    currentUser = await this.getStoredUser();
   }
 
   /**
@@ -124,12 +121,13 @@ export class AuthService {
     }
 
     const tokenExpiresAt = Date.now() + data.expires_in * 1000;
+    // User first, so another tab never sees these tokens under the old user.
+    await this.saveUser(data.user);
     await this.saveTokens({
       accessToken: data.access_token,
       refreshToken: data.refresh_token,
       expiresAt: tokenExpiresAt,
     });
-    await this.saveUser(data.user);
     return data;
   }
 
@@ -142,6 +140,12 @@ export class AuthService {
   }
 
   static async logout(): Promise<void> {
+    const accessToken = await getStorage().getItem(ACCESS_TOKEN_KEY);
+    const refreshToken = await getStorage().getItem(REFRESH_TOKEN_KEY);
+
+    // Clear first, so other tabs stop making calls without waiting for the server.
+    await this.clearTokens();
+
     if (refreshToken) {
       try {
         await fetchOrNetworkError(`${getServerUrl()}/api/v1/auth/logout`, {
@@ -156,15 +160,9 @@ export class AuthService {
         console.error('Error during logout:', error);
       }
     }
-
-    await this.clearTokens();
   }
 
   static async saveTokens(tokens: AuthTokens): Promise<void> {
-    accessToken = tokens.accessToken;
-    refreshToken = tokens.refreshToken;
-    expiresAt = tokens.expiresAt || null;
-
     const storage = getStorage();
     await storage.setItem(ACCESS_TOKEN_KEY, tokens.accessToken);
     await storage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
@@ -174,10 +172,7 @@ export class AuthService {
   }
 
   static async clearTokens(): Promise<void> {
-    accessToken = null;
-    refreshToken = null;
     currentUser = null;
-    expiresAt = null;
 
     const storage = getStorage();
     await storage.removeItem(ACCESS_TOKEN_KEY);
@@ -189,11 +184,15 @@ export class AuthService {
     this.notifyListeners(false);
   }
 
+  /**
+   * The stored access token, or null if there is no session or it now belongs
+   * to a different account than the one this tab is showing.
+   */
   static async getAccessToken(): Promise<string | null> {
-    if (!accessToken) {
-      accessToken = await getStorage().getItem(ACCESS_TOKEN_KEY);
+    if (currentUser && (await this.getStoredUser())?.id !== currentUser.id) {
+      return null;
     }
-    return accessToken;
+    return getStorage().getItem(ACCESS_TOKEN_KEY);
   }
 
   static async isAuthenticated(): Promise<boolean> {
@@ -206,10 +205,8 @@ export class AuthService {
    * Returns true if token should be refreshed.
    */
   static async isTokenExpired(): Promise<boolean> {
-    if (!expiresAt) {
-      const expiresAtStr = await getStorage().getItem(TOKEN_EXPIRES_AT_KEY);
-      expiresAt = expiresAtStr ? parseInt(expiresAtStr, 10) : null;
-    }
+    const expiresAtStr = await getStorage().getItem(TOKEN_EXPIRES_AT_KEY);
+    const expiresAt = expiresAtStr ? parseInt(expiresAtStr, 10) : null;
 
     // If no expiration stored, assume expired to trigger refresh
     if (!expiresAt) {
@@ -224,10 +221,7 @@ export class AuthService {
    * Check if we have a refresh token available.
    */
   static async hasRefreshToken(): Promise<boolean> {
-    if (!refreshToken) {
-      refreshToken = await getStorage().getItem(REFRESH_TOKEN_KEY);
-    }
-    return refreshToken !== null;
+    return (await getStorage().getItem(REFRESH_TOKEN_KEY)) !== null;
   }
 
   /**
@@ -258,7 +252,8 @@ export class AuthService {
 
     try {
       await this.refreshAccessToken();
-      return true;
+      // Another tab may have logged out while the refresh was in flight.
+      return await this.isAuthenticated();
     } catch (error) {
       if (error instanceof NetworkError) {
         // Server unreachable — not a rejection. Let the caller distinguish
@@ -290,10 +285,14 @@ export class AuthService {
     }
   }
 
+  /**
+   * Refresh the stored session. Tabs do not lock each other out: the server
+   * accepts a just-replaced refresh token for a short window, so simultaneous
+   * refreshes all succeed. If another tab refreshed or logged out while this
+   * request was in flight, its result stands and this one is discarded.
+   */
   private static async doRefreshAccessToken(): Promise<void> {
-    if (!refreshToken) {
-      refreshToken = await getStorage().getItem(REFRESH_TOKEN_KEY);
-    }
+    const refreshToken = await getStorage().getItem(REFRESH_TOKEN_KEY);
 
     if (!refreshToken) {
       console.error('[Auth] No refresh token available in doRefreshAccessToken');
@@ -324,6 +323,9 @@ export class AuthService {
       throw new NetworkError();
     }
 
+    const storedSessionChanged = async () =>
+      (await getStorage().getItem(REFRESH_TOKEN_KEY)) !== refreshToken;
+
     let result;
     try {
       result = await response.json();
@@ -345,6 +347,10 @@ export class AuthService {
         throw new NetworkError();
       }
 
+      if (await storedSessionChanged()) {
+        return;
+      }
+
       console.error('[Auth] Refresh rejected by server, clearing tokens');
       await this.clearTokens();
       throw new Error(result.message || result.error || 'Failed to refresh token');
@@ -355,6 +361,10 @@ export class AuthService {
     if (!data || !data.access_token || !data.refresh_token || !data.expires_in) {
       console.error('[Auth] Refresh response missing required fields');
       throw new NetworkError();
+    }
+
+    if (await storedSessionChanged()) {
+      return;
     }
 
     const tokenExpiresAt = Date.now() + data.expires_in * 1000;
@@ -371,10 +381,14 @@ export class AuthService {
     await getStorage().setItem(USER_KEY, JSON.stringify(user));
   }
 
+  private static async getStoredUser(): Promise<User | null> {
+    const userJson = await getStorage().getItem(USER_KEY);
+    return userJson ? (JSON.parse(userJson) as User) : null;
+  }
+
   static async getUser(): Promise<User | null> {
     if (!currentUser) {
-      const userJson = await getStorage().getItem(USER_KEY);
-      currentUser = userJson ? (JSON.parse(userJson) as User) : null;
+      currentUser = await this.getStoredUser();
     }
     return currentUser;
   }
@@ -385,6 +399,16 @@ export class AuthService {
   }
 
   /**
+   * Send this tab to login without touching storage, which may hold a session
+   * another tab has since started. currentUser is kept so that calls still
+   * pending in this tab cannot run against that session.
+   */
+  private static endTabSession(): never {
+    this.notifyListeners(false);
+    throw new Error('Session expired. Please log in again.');
+  }
+
+  /**
    * Authenticated fetch with proactive token refresh and a single reactive 401
    * retry. Feature services (read, explore) build on this — one implementation,
    * not a private copy per service.
@@ -392,14 +416,10 @@ export class AuthService {
   static async fetchWithAuth(url: string, options: RequestInit = {}): Promise<Response> {
     // Proactively check and refresh token if expired before making request
     const isValid = await this.ensureValidToken();
-    if (!isValid) {
-      throw new Error('Session expired. Please log in again.');
-    }
-
-    const token = await this.getAccessToken();
+    const token = isValid ? await this.getAccessToken() : null;
 
     if (!token) {
-      throw new Error('Not authenticated');
+      return this.endTabSession();
     }
 
     // Build headers via the Headers API so any valid HeadersInit (plain object,
@@ -421,16 +441,8 @@ export class AuthService {
 
     // Handle 401 Unauthorized - try to refresh token (fallback for edge cases)
     if (response.status === 401) {
-      let retryResponse: Response;
       try {
         await this.refreshAccessToken();
-        const newAccessToken = await this.getAccessToken();
-
-        // Retry the request with new token
-        retryResponse = await fetchOrNetworkError(url, {
-          ...options,
-          headers: buildHeaders(newAccessToken ?? ''),
-        });
       } catch (error) {
         if (error instanceof NetworkError) {
           // Server unreachable — not a rejection. Keep tokens and let the
@@ -442,6 +454,17 @@ export class AuthService {
         await this.clearTokens();
         throw new Error('Session expired. Please log in again.');
       }
+
+      const newAccessToken = await this.getAccessToken();
+      if (!newAccessToken) {
+        return this.endTabSession();
+      }
+
+      // Retry the request with new token
+      const retryResponse = await fetchOrNetworkError(url, {
+        ...options,
+        headers: buildHeaders(newAccessToken),
+      });
 
       if (retryResponse.status === 401) {
         // The rotated token was rejected too — a dead session, not an

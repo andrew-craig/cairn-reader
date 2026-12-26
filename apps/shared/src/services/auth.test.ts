@@ -404,3 +404,135 @@ describe('changePassword', () => {
     await expect(AuthService.changePassword('old', 'new')).rejects.toThrow('wrong password');
   });
 });
+
+// Two browser tabs: separate module instances (so separate in-memory state)
+// over one shared storage, as localStorage is.
+describe('several tabs sharing one session', () => {
+  async function openTab(storage: StorageAdapter): Promise<typeof AuthService> {
+    vi.resetModules();
+    const config = await import('../config/api');
+    config.configureStorage(storage);
+    config.configureDefaultServerUrl(() => 'https://api.test');
+    const tab = (await import('./auth')).AuthService;
+    await tab.initialize();
+    return tab;
+  }
+
+  const bearer = (call: unknown[]) =>
+    ((call[1] as RequestInit).headers as Headers).get('Authorization');
+
+  const callsTo = (fetchMock: ReturnType<typeof vi.fn>, path: string) =>
+    fetchMock.mock.calls.filter(([url]) => String(url).endsWith(path));
+
+  let storage: StorageAdapter;
+  let tabA: typeof AuthService;
+  let tabB: typeof AuthService;
+
+  beforeEach(async () => {
+    storage = inMemoryStorage();
+    const seed = await openTab(storage);
+    await seed.saveUser(SESSION.user);
+    await seed.saveTokens({
+      accessToken: 'access-1',
+      refreshToken: 'refresh-1',
+      expiresAt: Date.now() - 1000,
+    });
+    tabA = await openTab(storage);
+    tabB = await openTab(storage);
+  });
+
+  it('uses the tokens another tab refreshed instead of replaying the old one', async () => {
+    const fetchMock = vi.fn((url: string) =>
+      Promise.resolve(
+        url.endsWith('/auth/refresh') ? jsonResponse(200, { data: SESSION }) : jsonResponse(200, {}),
+      ),
+    );
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    await tabA.fetchWithAuth('https://api.test/a');
+    await tabB.fetchWithAuth('https://api.test/b');
+
+    expect(callsTo(fetchMock, '/auth/refresh')).toHaveLength(1);
+    expect(bearer(callsTo(fetchMock, '/b')[0])).toBe('Bearer access-2');
+  });
+
+  it('blocks calls and ends the session in a tab after another tab logs out', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, {}));
+    global.fetch = fetchMock;
+    const listener = vi.fn();
+    tabB.onAuthStateChange(listener);
+
+    await tabA.logout();
+    expect(listener).not.toHaveBeenCalled();
+    fetchMock.mockClear();
+
+    await expect(tabB.fetchWithAuth('https://api.test/b')).rejects.toThrow('Session expired');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(listener).toHaveBeenCalledWith(false);
+  });
+
+  it('blocks other tabs before the logout request has completed', async () => {
+    global.fetch = vi.fn(() => new Promise<Response>(() => {}));
+
+    void tabA.logout();
+    await vi.waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+
+    await expect(tabB.fetchWithAuth('https://api.test/b')).rejects.toThrow('Session expired');
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not restore the session when a refresh finishes after another tab logged out', async () => {
+    let finishRefresh!: (response: Response) => void;
+    const fetchMock = vi.fn((url: string) =>
+      url.endsWith('/auth/refresh')
+        ? new Promise<Response>((resolve) => {
+            finishRefresh = resolve;
+          })
+        : Promise.resolve(jsonResponse(200, {})),
+    );
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    const request = tabB.fetchWithAuth('https://api.test/b');
+    const rejected = expect(request).rejects.toThrow('Session expired');
+    await vi.waitFor(() => expect(finishRefresh).toBeDefined());
+    await tabA.logout();
+    finishRefresh(jsonResponse(200, { data: SESSION }));
+
+    await rejected;
+    expect(callsTo(fetchMock, '/b')).toHaveLength(0);
+    expect(await storage.getItem('@cairn:access_token')).toBeNull();
+    expect(await storage.getItem('@cairn:refresh_token')).toBeNull();
+  });
+
+  it('keeps the session when its own refresh is rejected but another tab has refreshed', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (!url.endsWith('/auth/refresh')) return jsonResponse(200, {});
+      await tabA.saveTokens({
+        accessToken: 'access-2',
+        refreshToken: 'refresh-2',
+        expiresAt: Date.now() + 60 * 60 * 1000,
+      });
+      return jsonResponse(401, { message: 'invalid refresh token' });
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    await tabB.fetchWithAuth('https://api.test/b');
+
+    expect(bearer(callsTo(fetchMock, '/b')[0])).toBe('Bearer access-2');
+  });
+
+  it('does not act on a different account signed in from another tab', async () => {
+    const other = { ...SESSION, user: { ...SESSION.user, id: 'user-2' } };
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { data: other }));
+    global.fetch = fetchMock;
+    await tabA.logout();
+    await tabA.loginWithEmail({ email: 'c@d.com', password: 'pw' });
+    fetchMock.mockClear();
+
+    await expect(tabB.fetchWithAuth('https://api.test/b')).rejects.toThrow('Session expired');
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    // Only this tab's session ends; the new sign-in stays.
+    expect(await tabA.getAccessToken()).toBe('access-2');
+  });
+});
