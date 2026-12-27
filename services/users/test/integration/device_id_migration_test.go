@@ -20,7 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// An account created with a device ID before migration 000010 renamed the
+// An account created with a device ID before migration 000011 renamed the
 // column must still be able to log in with it afterwards.
 func TestDeviceIDMigration_ExistingAccountCanLogin_Integration(t *testing.T) {
 	testutil.WaitForDatabase(t, 30*time.Second)
@@ -50,7 +50,7 @@ func TestDeviceIDMigration_ExistingAccountCanLogin_Integration(t *testing.T) {
 	require.NoError(t, err)
 	before := fstest.MapFS{}
 	for _, name := range files {
-		if name < "000010" {
+		if name < "000011" {
 			data, err := fs.ReadFile(migrations.FS, name)
 			require.NoError(t, err)
 			before[name] = &fstest.MapFile{Data: data}
@@ -82,5 +82,5 @@ func TestDeviceIDMigration_ExistingAccountCanLogin_Integration(t *testing.T) {
 
 	// The unique constraint still applies.
 	_, err = authService.RegisterMobile(ctx, deviceID, "", "")
-	assert.Error(t, err)
+	assert.ErrorIs(t, err, services.ErrAccountExists)
 }

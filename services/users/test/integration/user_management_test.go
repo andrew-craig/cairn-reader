@@ -5,6 +5,7 @@ package integration
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -205,6 +206,29 @@ func TestUserService_UpgradeAccount_Integration(t *testing.T) {
 		// Try to upgrade with existing email
 		user, err := userService.UpgradeAccount(ctx, mobileUserID, mobileUserID, existingEmail, "NewPass123!")
 		assert.Error(t, err)
+		assert.Nil(t, user)
+		assert.Equal(t, services.ErrAccountExists, err)
+	})
+
+	t.Run("Upgrade stores email in lowercase", func(t *testing.T) {
+		userID := env.CreateTestMobileUser(t, testutil.RandomDeviceID())
+		defer env.CleanupTestUser(t, userID)
+
+		email := testutil.RandomEmail()
+		user, err := userService.UpgradeAccount(ctx, userID, userID, strings.ToUpper(email), "TestPass123!")
+		require.NoError(t, err)
+		assert.Equal(t, email, *user.Email)
+	})
+
+	t.Run("Upgrade with duplicate email in another case", func(t *testing.T) {
+		existingEmail := testutil.RandomEmail()
+		existingUserID, _ := env.CreateTestUser(t, existingEmail, "TestPass123!")
+		defer env.CleanupTestUser(t, existingUserID)
+
+		mobileUserID := env.CreateTestMobileUser(t, testutil.RandomDeviceID())
+		defer env.CleanupTestUser(t, mobileUserID)
+
+		user, err := userService.UpgradeAccount(ctx, mobileUserID, mobileUserID, strings.ToUpper(existingEmail), "NewPass123!")
 		assert.Nil(t, user)
 		assert.Equal(t, services.ErrAccountExists, err)
 	})

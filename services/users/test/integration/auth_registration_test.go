@@ -5,6 +5,7 @@ package integration
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -84,6 +85,19 @@ func TestAuthService_Registration_Integration(t *testing.T) {
 		// Try to register with same email
 		response2, err := authService.Register(ctx, email, password)
 		assert.Error(t, err)
+		assert.Nil(t, response2)
+		assert.Equal(t, services.ErrAccountExists, err)
+	})
+
+	t.Run("Register with duplicate email in another case", func(t *testing.T) {
+		email := testutil.RandomEmail()
+		password := "TestPass123!"
+
+		response1, err := authService.Register(ctx, email, password)
+		require.NoError(t, err)
+		defer env.CleanupTestUser(t, response1.User.ID)
+
+		response2, err := authService.Register(ctx, strings.ToUpper(email), password)
 		assert.Nil(t, response2)
 		assert.Equal(t, services.ErrAccountExists, err)
 	})

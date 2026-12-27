@@ -38,3 +38,9 @@ func TestValidateEmail(t *testing.T) {
 		})
 	}
 }
+
+func TestNormalizeEmail(t *testing.T) {
+	if got := NormalizeEmail("Test.User+Tag@Example.COM"); got != "test.user+tag@example.com" {
+		t.Errorf("NormalizeEmail() = %q", got)
+	}
+}

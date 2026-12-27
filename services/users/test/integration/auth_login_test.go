@@ -321,7 +321,7 @@ func TestAuthService_LoginEndToEnd_Integration(t *testing.T) {
 		assert.NotEqual(t, registerResponse.RefreshToken, loginResponse.RefreshToken)
 	})
 
-	t.Run("Case sensitivity in email login", func(t *testing.T) {
+	t.Run("Login with email in another case", func(t *testing.T) {
 		email := "Test.User@Example.Com"
 		password := "TestPass123!"
 
@@ -332,12 +332,14 @@ func TestAuthService_LoginEndToEnd_Integration(t *testing.T) {
 
 		// Try to login with lowercase email
 		loginResponse, err := authService.Login(ctx, "test.user@example.com", password, "", "")
+		require.NoError(t, err)
+		assert.Equal(t, registerResponse.User.ID, loginResponse.User.ID)
+		assert.Equal(t, "test.user@example.com", *loginResponse.User.Email)
 
-		// Should succeed (email comparison should be case-insensitive)
-		// Note: This depends on database collation settings
-		if err == nil {
-			assert.Equal(t, registerResponse.User.ID, loginResponse.User.ID)
-		}
+		// Try to login with uppercase email
+		loginResponse, err = authService.Login(ctx, "TEST.USER@EXAMPLE.COM", password, "", "")
+		require.NoError(t, err)
+		assert.Equal(t, registerResponse.User.ID, loginResponse.User.ID)
 	})
 
 	t.Run("Concurrent logins from multiple devices", func(t *testing.T) {

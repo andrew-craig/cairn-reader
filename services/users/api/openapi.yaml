@@ -151,6 +151,7 @@ paths:
       description: |
         Creates a new email-only account.
         Email must be a valid RFC 5322 address (no display name) with a dotted domain.
+        It is case-insensitive: stored and returned in lowercase, and refused if registered in any capitalisation.
         Password must be at least 8 characters (`MIN_PASSWORD_LENGTH`) and by default needs upper, lower,
         digit and special characters (`REQUIRE_PASSWORD_COMPLEXITY`). The self-host binary reads neither variable.
       operationId: register
@@ -267,7 +268,7 @@ paths:
         - Authentication
       summary: Login with email/password
       description: |
-        Authenticates a user with email and password.
+        Authenticates a user with email and password. The email is case-insensitive.
         Returns access token and refresh token.
         After 5 consecutive failed attempts the account is locked for 15 minutes.
       operationId: login
@@ -818,7 +819,7 @@ paths:
                 email:
                   type: string
                   format: email
-                  description: Email address to add
+                  description: Email address to add (case-insensitive; stored in lowercase)
                   example: user@example.com
                 password:
                   type: string
@@ -998,7 +999,7 @@ components:
         email:
           type: string
           format: email
-          description: User email (omitted for mobile-only accounts)
+          description: User email, in lowercase (omitted for mobile-only accounts)
           example: user@example.com
         email_verified:
           type: boolean

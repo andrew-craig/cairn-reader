@@ -293,5 +293,5 @@ func RandomEmail() string {
 
 // RandomDeviceID generates a random device ID for testing
 func RandomDeviceID() string {
-	return fmt.Sprintf("ExponentPushToken[%s]", uuid.New().String())
+	return uuid.New().String()
 }
