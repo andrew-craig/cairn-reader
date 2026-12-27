@@ -47,7 +47,7 @@ Applied via `r.Use(...)` inside `r.Route(...)` blocks:
 | Middleware | Package | Purpose |
 |---|---|---|
 | `RequireHTTPS` | `pkg/middleware` | Checks `r.TLS` and `X-Forwarded-Proto`; returns `403` if not HTTPS |
-| `CORS` / `DevelopmentCORS` | `pkg/middleware` | Handles CORS preflight and response headers. The User, Content and Email Ingest routers apply `CORS(DefaultCORSConfig())` globally; Ingest RSS has none |
+| `CORS` | `pkg/middleware` | Handles CORS preflight and response headers. The User, Content and Email Ingest routers apply `CORS(DefaultCORSConfig())` globally; Ingest RSS has none |
 | `RateLimit` | `pkg/middleware` | Token-bucket rate limiter keyed by client IP; configured per route group |
 | `RequireAuth` | `pkg/auth` | Validates RS256 JWT; stores `user_id` UUID in context via `UserIDContextKey` |
 | `OptionalAuth` | `pkg/auth` | Anonymous when no `Authorization` header; **401** when a header is present but the token is malformed/invalid (fail-closed on presented credentials) |
@@ -81,7 +81,6 @@ middleware.SecureHeaders                     // stricter CSP for browser-facing 
 middleware.RequireHTTPS                      // enforce HTTPS
 middleware.RequireHTTPSWithRedirect          // redirect HTTP → HTTPS (staging)
 middleware.CORS(config)                      // configurable CORS
-middleware.DevelopmentCORS()                 // wildcard CORS (dev only)
 middleware.RateLimit(limit, window)          // per-IP token bucket
 middleware.RateLimitWithKey(limit, w, fn)   // custom key function
 middleware.PreventCaching                    // no-store headers

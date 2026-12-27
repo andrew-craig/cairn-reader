@@ -28,27 +28,6 @@ func DefaultCORSConfig() CORSConfig {
 	}
 }
 
-// DevelopmentCORS creates a permissive CORS middleware for development.
-// WARNING: Do not use in production!
-func DevelopmentCORS() func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Access-Control-Allow-Origin", "*")
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Origin, Content-Type, Accept, Authorization, X-Request-ID")
-			w.Header().Set("Access-Control-Expose-Headers", "Content-Length, X-Request-ID")
-			w.Header().Set("Access-Control-Max-Age", "43200")
-
-			if r.Method == "OPTIONS" {
-				w.WriteHeader(http.StatusNoContent)
-				return
-			}
-
-			next.ServeHTTP(w, r)
-		})
-	}
-}
-
 // CORS creates a middleware with custom CORS configuration.
 func CORS(config CORSConfig) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {

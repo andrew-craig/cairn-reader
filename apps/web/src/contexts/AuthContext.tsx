@@ -5,7 +5,7 @@ import {
   useEffect,
   type ReactNode,
 } from 'react';
-import { AuthService, type User, loadServerUrl } from '@cairn/shared';
+import { AuthService, type User } from '@cairn/shared';
 
 // Auth state for the app (web_app_requirements.md §Auth state):
 // user, isAuthenticated, isLoading, login, logout, plus the "clear tokens →
@@ -40,7 +40,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const checkAuthStatus = async () => {
     try {
-      await loadServerUrl();
       await AuthService.initialize();
       const hasToken = await AuthService.isAuthenticated();
 

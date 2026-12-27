@@ -3,7 +3,7 @@
 interface ImportMetaEnv {
   /** Optional backend base URL. Overrides the serving origin as the default
    *  backend — primarily for local development (resolved in main.tsx and
-   *  injected into @cairn/shared via configureDefaultServerUrl). */
+   *  injected into @cairn/shared via configureServerUrl). */
   readonly VITE_API_URL?: string;
 }
 

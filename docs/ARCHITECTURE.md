@@ -171,7 +171,7 @@ flowchart TB
             FetchAuth["fetchWithAuth()<br/>proactive refresh + 401 retry"]
         end
 
-        LS[("localStorage<br/>access/refresh token, user,<br/>expires_at, server_url")]
+        LS[("localStorage<br/>access/refresh token, user,<br/>expires_at")]
 
         Login -->|"loginWithEmail()"| AuthSvc
         RequireAuth -->|unauthenticated| Login

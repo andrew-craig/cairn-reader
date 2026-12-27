@@ -83,34 +83,3 @@ func TestCORS(t *testing.T) {
 		}
 	})
 }
-
-func TestDevelopmentCORS(t *testing.T) {
-	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	})
-
-	t.Run("sets wildcard for any origin", func(t *testing.T) {
-		mw := DevelopmentCORS()
-		req := httptest.NewRequest(http.MethodGet, "/test", nil)
-		req.Header.Set("Origin", "http://anything.com")
-		w := httptest.NewRecorder()
-
-		mw(handler).ServeHTTP(w, req)
-
-		if w.Header().Get("Access-Control-Allow-Origin") != "*" {
-			t.Error("expected wildcard origin")
-		}
-	})
-
-	t.Run("handles preflight", func(t *testing.T) {
-		mw := DevelopmentCORS()
-		req := httptest.NewRequest(http.MethodOptions, "/test", nil)
-		w := httptest.NewRecorder()
-
-		mw(handler).ServeHTTP(w, req)
-
-		if w.Code != http.StatusNoContent {
-			t.Errorf("expected 204 for preflight, got %d", w.Code)
-		}
-	})
-}

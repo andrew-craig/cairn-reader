@@ -1,13 +1,12 @@
-// Server-URL state and persistence for the Cairn API client, used by apps/web
+// Server URL and persistence backend for the Cairn API client, used by apps/web
 // (docs/decisions/web-app-adr.md).
 //
 // Two things are app-specific and therefore injected rather than hardcoded here:
-//   - the *default* server URL (web defaults to its serving origin) —
-//     supplied via configureDefaultServerUrl.
+//   - the server URL (VITE_API_URL or the serving origin on web) —
+//     supplied via configureServerUrl.
 //   - the persistence backend (localStorage on web) —
 //     supplied as a StorageAdapter via configureStorage.
-// Both must be configured once during app startup before getServerUrl/
-// loadServerUrl are used.
+// Both must be configured once during app startup.
 
 export interface StorageAdapter {
   getItem(key: string): Promise<string | null>;
@@ -15,37 +14,17 @@ export interface StorageAdapter {
   removeItem(key: string): Promise<void>;
 }
 
-const SERVER_URL_KEY = '@cairn:server_url';
-
 let storage: StorageAdapter | null = null;
-let resolveDefaultServerUrl: (() => string) | null = null;
-let currentServerUrl = '';
+let serverUrl = '';
 
 /** Configure the persistence backend. Must be called once during app startup. */
 export function configureStorage(adapter: StorageAdapter): void {
   storage = adapter;
 }
 
-/**
- * Inject the app-specific default server URL resolver and seed the current
- * server URL from it. Must be called once during app startup. The seed only
- * applies on first configuration so a dev hot-reload re-running this does not
- * clobber a server URL already loaded from storage or chosen by the user.
- */
-export function configureDefaultServerUrl(resolver: () => string): void {
-  resolveDefaultServerUrl = resolver;
-  if (!currentServerUrl) {
-    currentServerUrl = resolver();
-  }
-}
-
-export function getDefaultServerUrl(): string {
-  if (!resolveDefaultServerUrl) {
-    throw new Error(
-      'Default server URL resolver not configured. Call configureDefaultServerUrl() first.',
-    );
-  }
-  return resolveDefaultServerUrl();
+/** Set the server URL. Must be called once during app startup. */
+export function configureServerUrl(url: string): void {
+  serverUrl = url;
 }
 
 /** The configured persistence backend. Exported for the auth layer, which
@@ -57,28 +36,6 @@ export function getStorage(): StorageAdapter {
   return storage;
 }
 
-function normalizeServerUrl(url: string): string {
-  let trimmed = url.trim().replace(/\/+$/, '');
-  if (!trimmed) return getDefaultServerUrl();
-  if (!/^https?:\/\//i.test(trimmed)) {
-    const cleanUrl = trimmed.replace(/^https?:\/*/i, '');
-    if (!cleanUrl) return getDefaultServerUrl();
-    trimmed = `https://${cleanUrl}`;
-  }
-  return trimmed;
-}
-
 export function getServerUrl(): string {
-  return currentServerUrl;
-}
-
-export async function loadServerUrl(): Promise<string> {
-  try {
-    const stored = await getStorage().getItem(SERVER_URL_KEY);
-    currentServerUrl = stored ? normalizeServerUrl(stored) : getDefaultServerUrl();
-  } catch (error) {
-    console.error('Failed to load server URL, using default:', error);
-    currentServerUrl = getDefaultServerUrl();
-  }
-  return currentServerUrl;
+  return serverUrl;
 }

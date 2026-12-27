@@ -26,7 +26,7 @@ Run from the repo root with `-w @cairn/web` (npm workspace), or from `apps/web`:
 
 ## Layout and shared code
 
-- `src/App.tsx` (router, `RequireAuth`), `src/main.tsx` (wires storage and default server URL into `@cairn/shared`)
+- `src/App.tsx` (router, `RequireAuth`), `src/main.tsx` (wires storage and the server URL into `@cairn/shared`)
 - `src/routes/` pages, `src/components/`, `src/contexts/AuthContext.tsx`, `src/utils/` (`sanitize.ts` uses DOMPurify)
 - `src/services/read.ts` (`ReadService`), `storage.ts` (localStorage
   adapter), `system.ts` (server version from `/health/live`)
