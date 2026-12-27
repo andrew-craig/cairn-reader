@@ -346,7 +346,7 @@ SELECT version, dirty FROM schema_migrations;
 
 **Solutions**:
 
-1. **Dirty version**: a migration failed part-way. Inspect the schema, finish or undo the partial change by hand, then set `version` to the last fully applied migration (`N - 1`) so the failed one runs again. Clearing only `dirty` would skip it:
+1. **Dirty version**: a migration failed. Each file normally runs as one transaction, so its changes are rolled back; inspect the schema and undo any that remain, then set `version` to the last fully applied migration (`N - 1`) so the failed one runs again. Clearing only `dirty` would skip it:
    ```bash
    docker compose exec cairn-db psql -U cairn_admin -d content_service -c \
      "UPDATE schema_migrations SET version = N - 1, dirty = false;"   # put the number in place of N
