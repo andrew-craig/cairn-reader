@@ -281,56 +281,6 @@ func TestUserRepository_GetUserByExpoDeviceID(t *testing.T) {
 	})
 }
 
-func TestUserRepository_UpdateUser(t *testing.T) {
-	db := setupTestDB(t)
-	defer db.Close()
-
-	repo := NewUserRepository(db)
-	ctx := context.Background()
-
-	t.Run("success - update email", func(t *testing.T) {
-		originalEmail := "original@example.com"
-		created, err := repo.CreateUser(ctx, originalEmail, "hashed_password")
-		require.NoError(t, err)
-		defer cleanupTestUser(t, db, created.ID)
-
-		newEmail := "updated@example.com"
-		updated, err := repo.UpdateUser(ctx, created.ID, &newEmail)
-		require.NoError(t, err)
-		assert.NotNil(t, updated)
-		assert.Equal(t, newEmail, *updated.Email)
-		assert.True(t, updated.UpdatedAt.After(created.UpdatedAt))
-	})
-
-	t.Run("user not found", func(t *testing.T) {
-		nonExistentID := uuid.New()
-		newEmail := "test@example.com"
-		updated, err := repo.UpdateUser(ctx, nonExistentID, &newEmail)
-		assert.Error(t, err)
-		assert.Nil(t, updated)
-		assert.ErrorIs(t, err, apperrors.ErrUserNotFound)
-	})
-
-	t.Run("duplicate email", func(t *testing.T) {
-		email1 := "user1@example.com"
-		email2 := "user2@example.com"
-
-		user1, err := repo.CreateUser(ctx, email1, "hash1")
-		require.NoError(t, err)
-		defer cleanupTestUser(t, db, user1.ID)
-
-		user2, err := repo.CreateUser(ctx, email2, "hash2")
-		require.NoError(t, err)
-		defer cleanupTestUser(t, db, user2.ID)
-
-		// Try to update user2 to use user1's email
-		updated, err := repo.UpdateUser(ctx, user2.ID, &email1)
-		assert.Error(t, err)
-		assert.Nil(t, updated)
-		assert.ErrorIs(t, err, apperrors.ErrUserAlreadyExists)
-	})
-}
-
 func TestUserRepository_UpgradeAccount(t *testing.T) {
 	db := setupTestDB(t)
 	defer db.Close()

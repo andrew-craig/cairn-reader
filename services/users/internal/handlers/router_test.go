@@ -70,6 +70,36 @@ func TestForgotPasswordAndResetPasswordRoutesRemoved(t *testing.T) {
 	}
 }
 
+// TestChangeEmailRouteRemoved proves an account's email can't be changed through
+// PATCH on the user resource: the path still serves GET and DELETE, so it is 405.
+func TestChangeEmailRouteRemoved(t *testing.T) {
+	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+
+	router := Router(RouterConfig{
+		AuthService:              &stubAuthService{},
+		EmailVerificationService: &mockEmailVerificationService{},
+		Validator:                pkgauth.NewValidator(&privateKey.PublicKey),
+		Logger:                   slog.Default(),
+	})
+	userID := uuid.New()
+	token, err := internalAuth.NewJWTManagerWithConfig(internalAuth.JWTManagerConfig{
+		PrivateKey: privateKey,
+		PublicKey:  &privateKey.PublicKey,
+		Expiry:     time.Minute,
+		Issuer:     "cairn-user-service",
+		Audience:   "cairn-api",
+	}).GenerateToken(userID)
+	require.NoError(t, err)
+
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/user/"+userID.String(), strings.NewReader(`{"email":"new@example.com"}`))
+	req.Header.Set("X-Forwarded-Proto", "https")
+	req.Header.Set("Authorization", "Bearer "+token)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusMethodNotAllowed, w.Code)
+}
+
 // TestKeyRotationReachesRouterValidator is the regression test for a key-rotation bug:
 // the users service signs tokens with a rotated key
 // (KeyRotationManager.OnRotation -> jwtManager.UpdateKeys, see

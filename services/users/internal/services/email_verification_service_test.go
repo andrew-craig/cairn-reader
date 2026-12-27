@@ -93,9 +93,6 @@ func (m *mockUserRepo) GetUserByEmail(ctx context.Context, email string) (*model
 func (m *mockUserRepo) GetUserByExpoDeviceID(ctx context.Context, expoDeviceID string) (*models.User, error) {
 	return nil, errors.New("not implemented")
 }
-func (m *mockUserRepo) UpdateUser(ctx context.Context, id uuid.UUID, email *string) (*models.User, error) {
-	return nil, errors.New("not implemented")
-}
 func (m *mockUserRepo) UpgradeAccount(ctx context.Context, id uuid.UUID, email, passwordHash string) (*models.User, error) {
 	return nil, errors.New("not implemented")
 }

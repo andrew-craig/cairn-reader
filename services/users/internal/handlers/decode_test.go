@@ -27,7 +27,9 @@ func TestDecodeJSONBody(t *testing.T) {
 		{"too large", `{"email":"` + strings.Repeat("a", maxRequestBodySize) + `"}`, &LoginRequest{}, true, http.StatusRequestEntityTooLarge},
 		// PostgreSQL text cannot hold U+0000; it must be a 400, not a driver error.
 		{"NUL in string field", `{"email":"a@example.com\u0000","password":"x"}`, &LoginRequest{}, true, http.StatusBadRequest},
-		{"NUL in pointer field", `{"email":"\u0000"}`, &UpdateUserRequest{}, true, http.StatusBadRequest},
+		{"NUL in pointer field", `{"email":"\u0000"}`, &struct {
+			Email *string `json:"email"`
+		}{}, true, http.StatusBadRequest},
 		{"escaped backslash is not NUL", `{"email":"a\\u0000@example.com","password":"x"}`, &LoginRequest{}, false, http.StatusOK},
 		{"NUL in unknown field is ignored", `{"email":"a@example.com","other":"\u0000"}`, &LoginRequest{}, false, http.StatusOK},
 	}

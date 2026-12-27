@@ -165,7 +165,6 @@ Integration tests cover the following scenarios:
 
 ### User Management
 - ✅ Get user with authorization
-- ✅ Update user email
 - ✅ Delete user and cleanup
 - ✅ Authorization enforcement
 - ✅ Refresh token cascade deletion

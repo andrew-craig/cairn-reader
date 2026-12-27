@@ -322,7 +322,7 @@ Request/response schemas, status codes and examples live in [api/openapi.yaml](a
 | `POST /api/v1/auth/logout-all` | Bearer | Revoke all of the user's refresh tokens |
 | `POST /api/v1/auth/resend-verification` | Bearer | Resend the email verification message |
 | `POST` / `GET /api/v1/auth/verify-email` | none | Verify email with a token (JSON body, or `?token=` for email links) |
-| `GET` / `PATCH` / `DELETE /api/v1/user/{user_id}` | Bearer | Get profile, update email, delete account |
+| `GET` / `DELETE /api/v1/user/{user_id}` | Bearer | Get profile, delete account |
 | `POST /api/v1/user/{user_id}/upgrade` | Bearer | Add email/password to a mobile-only account |
 | `PUT /api/v1/user/{user_id}/password` | Bearer | Change password |
 
@@ -333,6 +333,8 @@ Successful responses are wrapped in a `{"data": ..., "meta": {...}}` envelope; e
 Repeated failed email/password logins lock the account: 5 consecutive failures lock it for 15 minutes (service defaults; not configurable via environment variables).
 
 After an upgrade the account is hybrid and device ID login is disabled; the user must authenticate with email/password.
+
+**Changing the email address**: not supported at present.
 
 **Password reset**: not implemented. `/forgot-password` and `/reset-password` were removed (H3+H4, code quality remediation program) — the tokens they generated were never delivered to the user by any mailer, and the self-host build panicked on both routes because it never wired up the token repository. Rather than ship a route that appears to work but silently does nothing, the routes were deleted; users with an email/password account who forget their password have no self-service recovery today. Account deletion + re-registration is the only path until a real delivery mechanism (and the routes) are added back deliberately.
 
@@ -747,7 +749,6 @@ type UserRepository interface {
     GetUserByID(ctx context.Context, id uuid.UUID) (*models.User, error)
     GetUserByEmail(ctx context.Context, email string) (*models.User, error)
     GetUserByExpoDeviceID(ctx context.Context, expoDeviceID string) (*models.User, error)
-    UpdateUser(ctx context.Context, id uuid.UUID, email *string) (*models.User, error)
     UpgradeAccount(ctx context.Context, id uuid.UUID, email, passwordHash string) (*models.User, error)
     UpdatePasswordHash(ctx context.Context, id uuid.UUID, passwordHash string) (*models.User, error)
     DeleteUser(ctx context.Context, id uuid.UUID) error

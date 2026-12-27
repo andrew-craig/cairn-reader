@@ -31,10 +31,11 @@ Authentication
 
 User Management
 * GET /api/v1/user/{id} - Retrieve user profile (authenticated)
-* PATCH /api/v1/user/{id} - Update user profile (authenticated)
 * PUT /api/v1/user/{id}/password - Change password (authenticated)
 * POST /api/v1/user/{id}/upgrade - Add email and password to mobile-only account (authenticated)
 * DELETE /api/v1/user/{id} - Delete user account (authenticated)
+
+Changing an account's email address is not supported at present.
 
 Authorization
 * Users can only access their own user ID

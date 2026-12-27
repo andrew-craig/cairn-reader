@@ -30,9 +30,6 @@ type UserRepository interface {
 	// GetUserByExpoDeviceID retrieves a user by their Expo device ID
 	GetUserByExpoDeviceID(ctx context.Context, expoDeviceID string) (*models.User, error)
 
-	// UpdateUser updates a user's profile data (email only for now)
-	UpdateUser(ctx context.Context, id uuid.UUID, email *string) (*models.User, error)
-
 	// UpgradeAccount adds email and password to a mobile-only account
 	UpgradeAccount(ctx context.Context, id uuid.UUID, email, passwordHash string) (*models.User, error)
 
@@ -298,62 +295,6 @@ func (r *userRepository) GetUserByExpoDeviceID(ctx context.Context, expoDeviceID
 			return nil, apperrors.ErrUserNotFound
 		}
 		return nil, fmt.Errorf("failed to get user by expo device ID: %w", err)
-	}
-
-	return user, nil
-}
-
-// UpdateUser updates a user's profile data
-// Currently only supports updating email, but can be extended for other fields
-func (r *userRepository) UpdateUser(ctx context.Context, id uuid.UUID, email *string) (*models.User, error) {
-	// First, verify the user exists
-	user, err := r.GetUserByID(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-
-	// Update the email if provided
-	if email != nil {
-		user.Email = email
-	}
-
-	user.UpdatedAt = time.Now().UTC()
-
-	query := `
-		UPDATE users
-		SET email = $1, updated_at = $2
-		WHERE id = $3
-		RETURNING id, email, password_hash, expo_device_id, email_verified, created_at, updated_at, last_login_at,
-		          failed_login_attempts, locked_until, last_failed_login_at
-	`
-
-	err = r.db.Pool.QueryRow(
-		ctx,
-		query,
-		user.Email,
-		user.UpdatedAt,
-		id,
-	).Scan(
-		&user.ID,
-		&user.Email,
-		&user.PasswordHash,
-		&user.ExpoDeviceID,
-		&user.EmailVerified,
-		&user.CreatedAt,
-		&user.UpdatedAt,
-		&user.LastLoginAt,
-		&user.FailedLoginAttempts,
-		&user.LockedUntil,
-		&user.LastFailedLoginAt,
-	)
-
-	if err != nil {
-		// Check for unique constraint violation
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation
-			return nil, apperrors.ErrUserAlreadyExists
-		}
-		return nil, fmt.Errorf("failed to update user: %w", err)
 	}
 
 	return user, nil

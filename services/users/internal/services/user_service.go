@@ -34,10 +34,6 @@ type UserService interface {
 	// The requestingUserID must match the requested ID unless the user has admin privileges
 	GetUser(ctx context.Context, requestingUserID, targetUserID uuid.UUID) (*models.User, error)
 
-	// UpdateUser updates a user's profile data with authorization check
-	// The requestingUserID must match the target ID
-	UpdateUser(ctx context.Context, requestingUserID, targetUserID uuid.UUID, email *string) (*models.User, error)
-
 	// UpgradeAccount upgrades a mobile-only account to a hybrid account
 	// The requestingUserID must match the target ID
 	UpgradeAccount(ctx context.Context, requestingUserID, targetUserID uuid.UUID, email, password string) (*models.User, error)
@@ -99,34 +95,6 @@ func (s *userService) GetUser(ctx context.Context, requestingUserID, targetUserI
 			return nil, apperrors.ErrUserNotFound
 		}
 		return nil, fmt.Errorf("failed to retrieve user: %w", err)
-	}
-
-	return user, nil
-}
-
-// UpdateUser updates a user's profile data with authorization check
-func (s *userService) UpdateUser(ctx context.Context, requestingUserID, targetUserID uuid.UUID, email *string) (*models.User, error) {
-	// Authorization check: user can only update their own data
-	if requestingUserID != targetUserID {
-		return nil, ErrUnauthorized
-	}
-
-	// Validate input
-	if email == nil {
-		return nil, ErrInvalidInput
-	}
-
-	// Email uniqueness validation is handled by the repository layer (unique constraint)
-	// Update user
-	user, err := s.userRepo.UpdateUser(ctx, targetUserID, email)
-	if err != nil {
-		if errors.Is(err, apperrors.ErrUserAlreadyExists) {
-			return nil, ErrAccountExists
-		}
-		if errors.Is(err, apperrors.ErrUserNotFound) {
-			return nil, apperrors.ErrUserNotFound
-		}
-		return nil, fmt.Errorf("failed to update user: %w", err)
 	}
 
 	return user, nil
