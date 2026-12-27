@@ -17,6 +17,7 @@ import (
 	"github.com/andrew-craig/cairn-reader/services/users/internal/auth"
 	"github.com/andrew-craig/cairn-reader/services/users/internal/database"
 	"github.com/andrew-craig/cairn-reader/services/users/internal/models"
+	"github.com/andrew-craig/cairn-reader/services/users/internal/validation"
 	"github.com/google/uuid"
 )
 
@@ -160,7 +161,7 @@ func (s *authService) Register(ctx context.Context, email, password string) (*Au
 	}
 
 	// Create user
-	user, err := s.userRepo.CreateUser(ctx, email, passwordHash)
+	user, err := s.userRepo.CreateUser(ctx, validation.NormalizeEmail(email), passwordHash)
 	if err != nil {
 		if errors.Is(err, apperrors.ErrUserAlreadyExists) {
 			return nil, ErrAccountExists
@@ -220,7 +221,7 @@ func (s *authService) Login(ctx context.Context, email, password, deviceInfo, ip
 	}
 
 	// Retrieve user by email
-	user, err := s.userRepo.GetUserByEmail(ctx, email)
+	user, err := s.userRepo.GetUserByEmail(ctx, validation.NormalizeEmail(email))
 	if err != nil {
 		if errors.Is(err, apperrors.ErrUserNotFound) {
 			auditEvent("login_failure",

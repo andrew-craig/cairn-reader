@@ -15,6 +15,7 @@ Migrations are managed using [golang-migrate](https://github.com/golang-migrate/
 - `000007_add_revoked_at_to_refresh_tokens` - Adds `refresh_tokens.revoked_at` so revoked tokens are kept until expiry for reuse detection
 - `000008_drop_password_reset_tokens_table` - Drops `password_reset_tokens` (password reset was removed)
 - `000009_add_rotated_at_to_refresh_tokens` - Adds `refresh_tokens.rotated_at` so a refresh can be retried briefly after a lost reply
+- `000010_lowercase_emails` - Lowercases `users.email` and rejects any other form (`check_email_lowercase`); [stops if accounts differ only by case](#migration-000010-accounts-that-differ-only-by-case)
 
 Each migration has a matching `.down.sql`; `embed.go` embeds the files for the self-hosted binary.
 
@@ -63,7 +64,7 @@ Stores user account information with support for three account types:
 
 Fields:
 - `id` - UUID primary key
-- `email` - Unique email address (nullable)
+- `email` - Unique email address, always lowercase (nullable; migration 000010)
 - `password_hash` - Bcrypt password hash (nullable)
 - `expo_device_id` - Device ID (`ANDROID_ID` or iOS `identifierForVendor`) (nullable)
 - `created_at` - Timestamp of account creation
@@ -159,10 +160,25 @@ If a migration fails partway through, the database may be in a "dirty" state:
 make migrate-version
 
 # Manual intervention may be required
-# Fix the issue, then force the version:
+# Fix the issue, then set the version to the last migration that was fully
+# applied. Clearing only `dirty` would skip the failed migration for good.
 # psql -U cairn_user -d cairn_users
-# UPDATE schema_migrations SET dirty = false;
+# UPDATE schema_migrations SET version = <last applied>, dirty = false;
 ```
+
+### Migration 000010: accounts that differ only by case
+
+If two accounts have the same email in different capitalisation, migration 000010 changes no accounts and the service does not start. The first start logs `migration 000010 stopped and changed no accounts`; later ones only `Dirty database version 10`. To recover, in the users database (self-host: `docker compose exec cairn-db psql -U cairn -d cairn_users`):
+
+1. List the accounts:
+   ```sql
+   SELECT lower(email), array_agg(id) FROM users WHERE email IS NOT NULL GROUP BY lower(email) HAVING COUNT(*) > 1;
+   ```
+2. For each address, choose the account that keeps it, and give the other a different email (`UPDATE users SET email = '...' WHERE id = '...';`) or delete it. Saved articles belong to the user ID, so check which account is in use first.
+3. Reset the version so the migration runs again, then start the service:
+   ```sql
+   UPDATE schema_migrations SET version = 9, dirty = false;
+   ```
 
 ### Connection Issues
 

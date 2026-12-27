@@ -36,3 +36,9 @@ func ValidateEmail(email string) error {
 
 	return nil
 }
+
+// NormalizeEmail returns the form in which an email is stored and looked up,
+// so the same address in any capitalisation is the same account.
+func NormalizeEmail(email string) string {
+	return strings.ToLower(email)
+}

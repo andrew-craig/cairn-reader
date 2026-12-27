@@ -11,6 +11,7 @@ import (
 	"github.com/andrew-craig/cairn-reader/services/users/internal/auth"
 	"github.com/andrew-craig/cairn-reader/services/users/internal/database"
 	"github.com/andrew-craig/cairn-reader/services/users/internal/models"
+	"github.com/andrew-craig/cairn-reader/services/users/internal/validation"
 	"github.com/google/uuid"
 )
 
@@ -139,7 +140,7 @@ func (s *userService) UpgradeAccount(ctx context.Context, requestingUserID, targ
 
 	// Email and device ID uniqueness validation is handled by the repository layer
 	// Upgrade account
-	upgradedUser, err := s.userRepo.UpgradeAccount(ctx, targetUserID, email, passwordHash)
+	upgradedUser, err := s.userRepo.UpgradeAccount(ctx, targetUserID, validation.NormalizeEmail(email), passwordHash)
 	if err != nil {
 		if errors.Is(err, apperrors.ErrUserAlreadyExists) {
 			return nil, ErrAccountExists
