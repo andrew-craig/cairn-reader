@@ -10,6 +10,7 @@ on:
       - 'apps/ios/CairnReader/Resources/Reader/**'
       - 'apps/ios/CairnReader/Resources/Fonts/**'
       - '.github/workflows/android-checks.yml'
+  workflow_call:
 
 permissions:
   contents: read

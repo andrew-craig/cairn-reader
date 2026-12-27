@@ -99,7 +99,7 @@ apps/android/
 - Application id `com.cairnapp.cairnreader`.
 - `minSdk` 29 (Android 10), `targetSdk` 37, `compileSdk` 37.2, JDK 21.
 - `app/Theme.kt` maps the tokens to every Material 3 role. Dynamic colour is not used.
-- Release builds are shrunk by R8, and are unsigned.
+- Release builds are shrunk by R8. They are signed only in the release workflow; elsewhere they are unsigned.
 
 ## Conventions
 
@@ -137,6 +137,37 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 adb shell cmd package compile -m speed -f com.cairnapp.cairnreader   # else the app is too slow to use
 ```
 
+## Release
+
+The app is released as an APK on GitHub.
+
+1. In `app/build.gradle.kts`, set `versionName` and raise `versionCode` by one (for the first release, leave both).
+2. In `CHANGELOG.md`, date the version's section, as in `## 1.1.0 (2027-01-31)`. Merge both to `main`.
+3. Tag that commit on `main` as `android-v1.1.0` and push the tag.
+
+`.github/workflows/android-release.yml` then runs the checks, builds and signs the APK, and creates the release. It fails if the tag's version is not `versionName` or has no dated section in the changelog. To get a signed APK without releasing, run the workflow by hand (Actions, "Android Release", Run workflow).
+
+### Signing key
+
+The key must stay the same after the first release. Android refuses an update signed with another key, and the device id (`ANDROID_ID`) depends on the key, so "Continue with this device" accounts would be lost with it. This also applies to Google Play: enrol this key in Play App Signing instead of letting Google generate one.
+
+The key is created once, by the owner, on their own machine and outside the repository:
+
+```bash
+keytool -genkeypair -keystore cairn-release.keystore -storetype PKCS12 -alias cairn \
+  -keyalg RSA -keysize 4096 -validity 10000
+base64 < cairn-release.keystore | tr -d '\n' > cairn-release.keystore.base64
+```
+
+The alias must be `cairn`. Then add two repository secrets on GitHub under Settings, Secrets and variables, Actions, and delete the `.base64` file:
+
+| Secret | Value |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | The contents of `cairn-release.keystore.base64` |
+| `ANDROID_KEYSTORE_PASSWORD` | The password given to `keytool` |
+
+Keep a backup of the keystore and its password outside GitHub: secrets cannot be read back, and a lost key cannot be replaced.
+
 ## Release status
 
-Not released. There is no signing configuration or release workflow. The app has unit tests and has had a smoke test on an emulator, but no QA on a physical device.
+Not released. The app has unit tests and has had a smoke test on an emulator, but no QA on a physical device.

@@ -1068,7 +1068,7 @@ After deployment:
 
 ## App Releases
 
-The iOS and Android apps and the KOReader plugin are not deployed by the compose stacks. iOS ships only from the native app (`apps/ios`): Fastlane lanes in `apps/ios/fastlane/Fastfile` are `beta` (build and upload to TestFlight), `certificates` (fetch signing certificates and profiles via match) and `build_only` (signed build without uploading), and the `iOS Native TestFlight` workflow runs `beta` on a pushed `ios-v*` tag or manually; see [apps/ios/CLAUDE.md](../apps/ios/CLAUDE.md). The Android app (`apps/android`) has no signing configuration or release workflow yet; see [apps/android/CLAUDE.md](../apps/android/CLAUDE.md). The KOReader plugin (`apps/koreader`) is released as a ZIP on GitHub by the `KOReader Plugin Release` workflow on a pushed `koreader-v*` tag; see [apps/koreader/CLAUDE.md](../apps/koreader/CLAUDE.md).
+The iOS and Android apps and the KOReader plugin are not deployed by the compose stacks. iOS ships only from the native app (`apps/ios`): Fastlane lanes in `apps/ios/fastlane/Fastfile` are `beta` (build and upload to TestFlight), `certificates` (fetch signing certificates and profiles via match) and `build_only` (signed build without uploading), and the `iOS Native TestFlight` workflow runs `beta` on a pushed `ios-v*` tag or manually; see [apps/ios/CLAUDE.md](../apps/ios/CLAUDE.md). The Android app (`apps/android`) is released as a signed APK on GitHub by the `Android Release` workflow on a pushed `android-v*` tag; see [apps/android/CLAUDE.md](../apps/android/CLAUDE.md). The KOReader plugin (`apps/koreader`) is released as a ZIP on GitHub by the `KOReader Plugin Release` workflow on a pushed `koreader-v*` tag; see [apps/koreader/CLAUDE.md](../apps/koreader/CLAUDE.md).
 
 ---
 
