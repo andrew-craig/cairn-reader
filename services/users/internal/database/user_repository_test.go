@@ -12,16 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// setupTestDB creates a test database connection
-// This assumes you have a test database configured
-func setupTestDB(t *testing.T) *DB {
-	// Note: In a real test environment, you would:
-	// 1. Use a test database
-	// 2. Run migrations
-	// 3. Clean up after tests
-	// For now, this is a placeholder that requires proper setup
-
-	cfg := &Config{
+// testDBConfig returns the test database configuration
+func testDBConfig() *Config {
+	return &Config{
 		Host:            env.GetString("TEST_DB_HOST", "localhost"),
 		Port:            env.GetString("TEST_DB_PORT", "5432"),
 		User:            env.GetString("TEST_DB_USER", "postgres"),
@@ -32,8 +25,18 @@ func setupTestDB(t *testing.T) *DB {
 		MaxIdleConns:    5,
 		ConnMaxLifetime: 5 * time.Minute,
 	}
+}
 
-	db, err := New(cfg)
+// setupTestDB creates a test database connection
+// This assumes you have a test database configured
+func setupTestDB(t *testing.T) *DB {
+	// Note: In a real test environment, you would:
+	// 1. Use a test database
+	// 2. Run migrations
+	// 3. Clean up after tests
+	// For now, this is a placeholder that requires proper setup
+
+	db, err := New(testDBConfig())
 	if err != nil {
 		t.Skip("Database not available for testing:", err)
 	}

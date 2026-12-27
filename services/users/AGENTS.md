@@ -207,7 +207,7 @@ services/users/
 │   │   ├── email_verification_service.go
 │   │   └── audit.go         # Audit logging helpers
 │   └── validation/          # Input validation (email)
-├── migrations/             # Database migrations (golang-migrate up/down pairs, 000001-000009; embed.go embeds them)
+├── migrations/             # Database migrations (golang-migrate up/down pairs, 000001-000010; embed.go embeds them)
 │   ├── 000001_create_users_table.up.sql
 │   ├── 000001_create_users_table.down.sql
 │   └── ...
@@ -250,7 +250,8 @@ CREATE TABLE users (
     ),
     CONSTRAINT check_email_with_password CHECK (
         (email IS NULL AND password_hash IS NULL) OR (email IS NOT NULL AND password_hash IS NOT NULL)
-    )
+    ),
+    CONSTRAINT check_email_lowercase CHECK (email = lower(email))  -- migration 000010
 );
 
 -- Indexes
@@ -333,6 +334,8 @@ Successful responses are wrapped in a `{"data": ..., "meta": {...}}` envelope; e
 Repeated failed email/password logins lock the account: 5 consecutive failures lock it for 15 minutes (service defaults; not configurable via environment variables).
 
 After an upgrade the account is hybrid and device ID login is disabled; the user must authenticate with email/password.
+
+**Email capitalisation**: the same address in any capitalisation is the same account. The service lowercases the email on register, login and upgrade (`validation.NormalizeEmail`), and the database rejects any other form.
 
 **Changing the email address**: not supported at present.
 
@@ -509,7 +512,7 @@ There is no `services/users` middleware package — same-user enforcement lives 
 
 **Account Upgrade Flow**:
 1. Mobile-only user requests upgrade via `/user/{id}/upgrade`
-2. Service validates email is unique
+2. Service lowercases the email and validates it is unique
 3. Service hashes password and stores email/password
 4. Account becomes hybrid (all three fields populated)
 5. Future logins MUST use email/password (device ID login rejected)

@@ -527,7 +527,8 @@ CREATE TABLE users (
     CONSTRAINT check_email_with_password CHECK (
         (email IS NULL AND password_hash IS NULL) OR
         (email IS NOT NULL AND password_hash IS NOT NULL)
-    )
+    ),
+    CONSTRAINT check_email_lowercase CHECK (email = lower(email))
 );
 
 CREATE INDEX idx_users_email ON users(email) WHERE email IS NOT NULL;
@@ -537,7 +538,7 @@ CREATE INDEX idx_users_created_at ON users(created_at);
 
 **Key Fields**:
 - `id`: Primary UUID identifier
-- `email` / `password_hash`: NULL together for mobile-only accounts
+- `email` / `password_hash`: NULL together for mobile-only accounts. Emails are lowercased on entry, so the same address in any capitalisation is the same account
 - `expo_device_id`: the device's ID (Android ID or iOS `identifierForVendor`; the column name predates the native apps); NULL for email-only accounts
 - `failed_login_attempts` / `locked_until` / `last_failed_login_at`: back the account-lockout policy (locks after 5 consecutive failures, 15-minute lockout by default)
 

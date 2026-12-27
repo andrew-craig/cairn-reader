@@ -346,12 +346,13 @@ SELECT version, dirty FROM schema_migrations;
 
 **Solutions**:
 
-1. **Dirty version**: a migration failed part-way. Inspect the schema, finish or undo the partial change by hand, then clear the flag (set `version` to the last fully applied migration):
+1. **Dirty version**: a migration failed part-way. Inspect the schema, finish or undo the partial change by hand, then set `version` to the last fully applied migration (`N - 1`) so the failed one runs again. Clearing only `dirty` would skip it:
    ```bash
    docker compose exec cairn-db psql -U cairn_admin -d content_service -c \
-     "UPDATE schema_migrations SET dirty = false WHERE version = N;"
+     "UPDATE schema_migrations SET version = N - 1, dirty = false;"   # put the number in place of N
    docker compose restart content-service
    ```
+   User Service, version 10: accounts share an email in different capitalisation, see [the recovery steps](/services/users/migrations/README.md#migration-000010-accounts-that-differ-only-by-case).
 2. **Run or roll back manually** (Read services, from `services/read`; the Makefile targets use the local `localhost:5433` / `5434` URLs):
    ```bash
    make migrate-up-content        # or migrate-up-fetcher
@@ -439,5 +440,5 @@ If you're still experiencing issues:
 | `invalid configuration: ... is required` | Required variable missing | See [CONFIGURATION.md](CONFIGURATION.md#common-configuration-errors) |
 | `canceling statement due to statement timeout` | Query exceeded `DB_STATEMENT_TIMEOUT` | Check query plan and indexes |
 | `duplicate key value` | Unique constraint violation | Check for existing record, may be OK (deduplication) |
-| `Dirty database version` | Migration failed mid-way | Reset dirty flag, retry migration |
+| `Dirty database version` | Migration failed mid-way | Fix the cause, reset to the last applied version, retry (see [Migration Issues](#migration-issues)) |
 | `Circuit breaker state changed` | Content Service calls failing | Fix the Content Service; worker recovers after 30s |
