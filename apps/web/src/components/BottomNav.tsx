@@ -4,7 +4,7 @@ import ReadsIcon from './icons/ReadsIcon';
 import './BottomNav.css';
 
 // Mobile bottom navigation bar — shown only at <768px.
-// Mirrors the mobile app's CustomTabBar: Feed, Reads, You tabs.
+// Feed, Reads and You tabs, as in the mobile apps.
 export default function BottomNav() {
   const location = useLocation();
   const onYouRoute = location.pathname.startsWith('/you');

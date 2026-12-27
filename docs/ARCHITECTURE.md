@@ -167,7 +167,7 @@ flowchart TB
         end
 
         subgraph SharedCfg["@cairn/shared config"]
-            ServerUrl["getServerUrl / setServerUrl<br/>(seeded from VITE_API_URL<br/>or window.location.origin)"]
+            ServerUrl["getServerUrl<br/>(seeded from VITE_API_URL<br/>or window.location.origin)"]
             FetchAuth["fetchWithAuth()<br/>proactive refresh + 401 retry"]
         end
 
@@ -1404,7 +1404,7 @@ The current architecture is designed for **single-instance deployment** (one con
 - Auth endpoints are rate-limited per-IP based on local state only
 - Running multiple User Service instances would bypass the rate limit (each instance holds an independent counter)
 
-**Planned**: Use the Redis-backed limiter (`pkg/middleware.RateLimitRedis`, not wired into any service yet) to support horizontal scaling of the User Service.
+**Planned**: Add a Redis-backed limiter to support horizontal scaling of the User Service.
 
 Workers (RSS Fetcher Worker, Email Ingest Worker) also use in-process schedulers and must run as single instances until distributed locking is added.
 

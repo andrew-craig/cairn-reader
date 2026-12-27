@@ -26,8 +26,7 @@ const KINDS = {
   },
 } as const;
 
-// A You page of feed subscriptions (/you/rss, /you/social). Mirrors mobile's
-// RssScreen/SocialScreen + SubscriptionListScreen — shows title and subtitle,
+// A You page of feed subscriptions (/you/rss, /you/social). Shows title and subtitle,
 // a Feed/Reads toggle, and per-row unsubscribe (optimistic removal).
 export default function FeedSubscriptions({ kind }: { kind: keyof typeof KINDS }) {
   const config = KINDS[kind];

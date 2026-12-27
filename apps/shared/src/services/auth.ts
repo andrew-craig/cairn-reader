@@ -23,7 +23,6 @@ import type {
   User,
 } from '../types/auth';
 
-// The same keys api.ts wipes on a server switch — see SESSION_STORAGE_KEYS there.
 const ACCESS_TOKEN_KEY = '@cairn:access_token';
 const REFRESH_TOKEN_KEY = '@cairn:refresh_token';
 const USER_KEY = '@cairn:user';
@@ -410,7 +409,7 @@ export class AuthService {
 
   /**
    * Authenticated fetch with proactive token refresh and a single reactive 401
-   * retry. Feature services (read, explore) build on this — one implementation,
+   * retry. Feature services (e.g. read) build on this — one implementation,
    * not a private copy per service.
    */
   static async fetchWithAuth(url: string, options: RequestInit = {}): Promise<Response> {

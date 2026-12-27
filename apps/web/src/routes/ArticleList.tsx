@@ -27,10 +27,9 @@ const COPY: Record<ContentList, { search: string; loading: string; empty: string
 };
 
 // One of the two lists (/feed, /reads): the user's content for that list,
-// cursor-paginated from the Read Service with infinite scroll. Mirrors mobile's
-// FeedScreen/ReadsScreen — it reloads from the first page on (re)mount, so
-// archive/favorite changes made in the reader are reflected on return (mobile
-// uses useFocusEffect for the same). Add link is Reads-only: pages always save
+// cursor-paginated from the Read Service with infinite scroll. It reloads
+// from the first page on (re)mount, so archive/favorite changes made in the
+// reader are reflected on return. Add link is Reads-only: pages always save
 // to Reads, and the modal asks Feed or Reads when it detects an RSS feed.
 // Callers key this component by `list` so switching lists remounts it.
 export default function ArticleList({ list }: { list: ContentList }) {

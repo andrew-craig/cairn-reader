@@ -7,7 +7,7 @@ import './Read.css';
 import './Newsletters.css';
 
 // Newsletters screen (/you/newsletters): the user's email ingest address and
-// email-type subscriptions. Mirrors mobile's NewslettersScreen.
+// email-type subscriptions.
 export default function Newsletters() {
   const [emailAddress, setEmailAddress] = useState<string | null>(null);
   const [subscriptions, setSubscriptions] = useState<UnifiedSubscription[]>([]);

@@ -601,8 +601,8 @@ func TestListSubscriptions_InvalidUserID(t *testing.T) {
 	assert.Equal(t, "bad_request", response["error"])
 }
 
-// TestEnableFeed_Success tests successfully re-enabling a disabled feed
-func TestEnableFeed_Success(t *testing.T) {
+// TestUpdateFeed_EnableSuccess tests successfully re-enabling a disabled feed
+func TestUpdateFeed_EnableSuccess(t *testing.T) {
 	mockService := new(MockFeedService)
 	handler := NewSubscriptionHandler(mockService)
 
@@ -610,7 +610,7 @@ func TestEnableFeed_Success(t *testing.T) {
 
 	mockService.On("EnableFeed", mock.Anything, feedID).Return(nil)
 
-	req := httptest.NewRequest(http.MethodPatch, "/api/v1/feeds/"+feedID.String()+"/enable", nil)
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/feeds/"+feedID.String(), strings.NewReader(`{"enabled":true}`))
 
 	rctx := chi.NewRouteContext()
 	rctx.URLParams.Add("feed_id", feedID.String())
@@ -618,7 +618,7 @@ func TestEnableFeed_Success(t *testing.T) {
 
 	w := httptest.NewRecorder()
 
-	handler.EnableFeed(w, req)
+	handler.UpdateFeed(w, req)
 
 	assert.Equal(t, http.StatusOK, w.Code)
 	var response map[string]interface{}
@@ -629,12 +629,12 @@ func TestEnableFeed_Success(t *testing.T) {
 	mockService.AssertExpectations(t)
 }
 
-// TestEnableFeed_InvalidFeedID tests handling of invalid feed ID
-func TestEnableFeed_InvalidFeedID(t *testing.T) {
+// TestUpdateFeed_EnableInvalidFeedID tests handling of invalid feed ID
+func TestUpdateFeed_EnableInvalidFeedID(t *testing.T) {
 	mockService := new(MockFeedService)
 	handler := NewSubscriptionHandler(mockService)
 
-	req := httptest.NewRequest(http.MethodPatch, "/api/v1/feeds/invalid-uuid/enable", nil)
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/feeds/invalid-uuid", strings.NewReader(`{"enabled":true}`))
 
 	rctx := chi.NewRouteContext()
 	rctx.URLParams.Add("feed_id", "invalid-uuid")
@@ -642,7 +642,7 @@ func TestEnableFeed_InvalidFeedID(t *testing.T) {
 
 	w := httptest.NewRecorder()
 
-	handler.EnableFeed(w, req)
+	handler.UpdateFeed(w, req)
 
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 	var response map[string]interface{}
@@ -650,8 +650,8 @@ func TestEnableFeed_InvalidFeedID(t *testing.T) {
 	assert.Equal(t, "bad_request", response["error"])
 }
 
-// TestEnableFeed_NotFound tests handling when feed doesn't exist
-func TestEnableFeed_NotFound(t *testing.T) {
+// TestUpdateFeed_EnableNotFound tests handling when feed doesn't exist
+func TestUpdateFeed_EnableNotFound(t *testing.T) {
 	mockService := new(MockFeedService)
 	handler := NewSubscriptionHandler(mockService)
 
@@ -660,7 +660,7 @@ func TestEnableFeed_NotFound(t *testing.T) {
 	mockService.On("EnableFeed", mock.Anything, feedID).
 		Return(errors.New("feed not found"))
 
-	req := httptest.NewRequest(http.MethodPatch, "/api/v1/feeds/"+feedID.String()+"/enable", nil)
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/feeds/"+feedID.String(), strings.NewReader(`{"enabled":true}`))
 
 	rctx := chi.NewRouteContext()
 	rctx.URLParams.Add("feed_id", feedID.String())
@@ -668,7 +668,7 @@ func TestEnableFeed_NotFound(t *testing.T) {
 
 	w := httptest.NewRecorder()
 
-	handler.EnableFeed(w, req)
+	handler.UpdateFeed(w, req)
 
 	assert.Equal(t, http.StatusNotFound, w.Code)
 	var response map[string]interface{}
@@ -677,8 +677,8 @@ func TestEnableFeed_NotFound(t *testing.T) {
 	mockService.AssertExpectations(t)
 }
 
-// TestEnableFeed_AlreadyActive tests handling when feed is already active
-func TestEnableFeed_AlreadyActive(t *testing.T) {
+// TestUpdateFeed_EnableAlreadyActive tests handling when feed is already active
+func TestUpdateFeed_EnableAlreadyActive(t *testing.T) {
 	mockService := new(MockFeedService)
 	handler := NewSubscriptionHandler(mockService)
 
@@ -687,7 +687,7 @@ func TestEnableFeed_AlreadyActive(t *testing.T) {
 	mockService.On("EnableFeed", mock.Anything, feedID).
 		Return(errors.New("feed is already active"))
 
-	req := httptest.NewRequest(http.MethodPatch, "/api/v1/feeds/"+feedID.String()+"/enable", nil)
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/feeds/"+feedID.String(), strings.NewReader(`{"enabled":true}`))
 
 	rctx := chi.NewRouteContext()
 	rctx.URLParams.Add("feed_id", feedID.String())
@@ -695,7 +695,7 @@ func TestEnableFeed_AlreadyActive(t *testing.T) {
 
 	w := httptest.NewRecorder()
 
-	handler.EnableFeed(w, req)
+	handler.UpdateFeed(w, req)
 
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 	var response map[string]interface{}

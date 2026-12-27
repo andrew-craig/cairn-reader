@@ -1,8 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// The bundled brand faces (PostScript names): the same files the React Native app loads
-/// (`FontFamily` in `apps/mobile/src/constants/theme.ts`), registered through `UIAppFonts`.
+/// The bundled brand faces (PostScript names), registered through `UIAppFonts`.
 enum BrandFont: String, CaseIterable {
     case inter = "Inter-Regular"
     case interMedium = "Inter-Medium"
@@ -29,7 +28,7 @@ enum BrandFont: String, CaseIterable {
 }
 
 /// One font per text role. Inter is the UI font, Crimson Pro the heading font and Atkinson
-/// Hyperlegible Next the article body font. Sizes follow `FontSizes` in `theme.ts`.
+/// Hyperlegible Next the article body font.
 enum Typography {
     /// The Login wordmark, as in the React Native screen.
     static let wordmark = BrandFont.crimsonProBold.font(size: 56, relativeTo: .largeTitle)

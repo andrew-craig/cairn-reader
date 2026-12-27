@@ -31,7 +31,7 @@ func NewBulkHandler(contentService service.ContentService, userContentRepo repos
 	}
 }
 
-// BulkCreateContent handles POST /api/v1/contents/bulk
+// BulkCreateContent handles POST /api/v1/content/bulk
 func (h *BulkHandler) BulkCreateContent(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxBulkContentBodySize)
 
@@ -107,7 +107,7 @@ func (h *BulkHandler) BulkCreateContent(w http.ResponseWriter, r *http.Request) 
 	api.WriteSuccess(w, http.StatusOK, response, "v1")
 }
 
-// CheckDuplicates handles POST /api/v1/contents/check-duplicates
+// CheckDuplicates handles POST /api/v1/content/check-duplicate
 func (h *BulkHandler) CheckDuplicates(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxSmallBatchBodySize)
 
@@ -208,8 +208,8 @@ func (h *BulkHandler) BulkAddToUsers(w http.ResponseWriter, r *http.Request) {
 	h.bulkAddToUsersInternal(w, r, &req)
 }
 
-// BulkAddToUsersInternal handles POST /api/v1/internal/content/user/bulk (unprotected)
-// For internal services only - no authentication required
+// BulkAddToUsersInternal handles POST /api/v1/internal/content/user/bulk
+// For internal services only - requires the internal API key, not a user JWT
 // This endpoint is used by Ingest RSS Service and other internal services
 func (h *BulkHandler) BulkAddToUsersInternal(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxSmallBatchBodySize)

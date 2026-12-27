@@ -2,7 +2,7 @@ interface SearchIconProps {
   size?: number;
 }
 
-// Ionicons `search-outline`, the icon mobile's Reads header uses.
+// Ionicons `search-outline`.
 // Colour follows `currentColor`.
 export default function SearchIcon({ size = 24 }: SearchIconProps) {
   return (

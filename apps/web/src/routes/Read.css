@@ -12,7 +12,7 @@
   margin-bottom: var(--spacing-sm);
 }
 
-/* Round icon buttons, sized like mobile's IconButton. */
+/* Round icon buttons. */
 .read__icon-button {
   flex-shrink: 0;
   display: flex;

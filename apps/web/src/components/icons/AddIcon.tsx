@@ -2,7 +2,7 @@ interface AddIconProps {
   size?: number;
 }
 
-// Ionicons `add-outline`, the icon mobile's Reads header uses.
+// Ionicons `add-outline`.
 // Colour follows `currentColor`.
 export default function AddIcon({ size = 24 }: AddIconProps) {
   return (

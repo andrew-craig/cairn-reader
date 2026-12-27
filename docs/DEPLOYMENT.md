@@ -718,7 +718,7 @@ Cairn is currently designed and tested for **single-instance deployment** — on
 The User Service (`pkg/middleware/rate_limit.go`) uses an in-memory token bucket rate limiter keyed by client IP. This works correctly only when there is **one running instance** of the service:
 
 - With multiple instances, each instance holds its own independent counter. A client sending N requests round-robined across M instances will be allowed up to N×M requests before any single instance triggers the limit.
-- `pkg/middleware/rate_limit_redis.go` provides a `RateLimitRedis` middleware, but nothing wires it in: no service constructs a Redis client, and the compose files run no Redis.
+- There is no shared (e.g. Redis-backed) limiter: no service has a Redis client, and the compose files run no Redis.
 
 **Scaling ceiling**: Run a single instance of each API service. Use vertical scaling (more CPU/memory) to handle increased traffic until Redis-based rate limiting is implemented.
 
@@ -734,7 +734,7 @@ The User Service (`pkg/middleware/rate_limit.go`) uses an in-memory token bucket
 
 To run multiple instances of the User Service safely:
 1. Ensure a shared Redis instance is available to all service instances
-2. Wire the existing `RateLimitRedis` middleware into the User Service router in place of the in-memory `RateLimit` and `RateLimitWithKey`
+2. Add a Redis-backed rate limiter to `pkg/middleware` and use it in the User Service router in place of the in-memory `RateLimit` and `RateLimitWithKey`
 
 ---
 

@@ -14,7 +14,7 @@ import Bookmarks from './routes/Bookmarks';
 import About from './routes/About';
 
 // Landing redirect: authenticated users go to their reading list, everyone else
-// to login (mirrors the mobile RootNavigator's authenticated/unauthenticated split).
+// to login.
 function RootRedirect() {
   const { isAuthenticated, isLoading } = useAuth();
   // Wait for the session check before redirecting, otherwise an authenticated

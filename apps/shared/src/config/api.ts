@@ -7,7 +7,7 @@
 //   - the persistence backend (localStorage on web) —
 //     supplied as a StorageAdapter via configureStorage.
 // Both must be configured once during app startup before getServerUrl/
-// loadServerUrl/setServerUrl are used.
+// loadServerUrl are used.
 
 export interface StorageAdapter {
   getItem(key: string): Promise<string | null>;
@@ -16,17 +16,6 @@ export interface StorageAdapter {
 }
 
 const SERVER_URL_KEY = '@cairn:server_url';
-
-// Persisted session keys. Tokens are issued by (and valid for) a specific backend
-// instance, so switching servers must clear them to avoid leaking credentials
-// across instances. Exported so the auth layer reuses the same keys rather than
-// duplicating these strings.
-export const SESSION_STORAGE_KEYS = [
-  '@cairn:access_token',
-  '@cairn:refresh_token',
-  '@cairn:token_expires_at',
-  '@cairn:user',
-] as const;
 
 let storage: StorageAdapter | null = null;
 let resolveDefaultServerUrl: (() => string) | null = null;
@@ -92,21 +81,4 @@ export async function loadServerUrl(): Promise<string> {
     currentServerUrl = getDefaultServerUrl();
   }
   return currentServerUrl;
-}
-
-export async function setServerUrl(url: string): Promise<string> {
-  const normalized = normalizeServerUrl(url);
-  const hasChanged = currentServerUrl !== normalized;
-  if (normalized === getDefaultServerUrl()) {
-    await getStorage().removeItem(SERVER_URL_KEY);
-  } else {
-    await getStorage().setItem(SERVER_URL_KEY, normalized);
-  }
-  currentServerUrl = normalized;
-  // Pointing at a different backend invalidates the current session — clear it,
-  // but only on a real change so a no-op save doesn't sign the user out.
-  if (hasChanged) {
-    await Promise.all(SESSION_STORAGE_KEYS.map((key) => getStorage().removeItem(key)));
-  }
-  return normalized;
 }

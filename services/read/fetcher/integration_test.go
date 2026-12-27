@@ -52,7 +52,7 @@ func setupTestRouter(subscriptionHandler *handlers.SubscriptionHandler) *chi.Mux
 		})
 
 		r.Route("/feeds/{feed_id}", func(r chi.Router) {
-			r.Patch("/enable", subscriptionHandler.EnableFeed)
+			r.Patch("/", subscriptionHandler.UpdateFeed)
 		})
 	})
 

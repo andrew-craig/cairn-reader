@@ -10,7 +10,7 @@ import ReportIssueModal from '../components/ReportIssueModal';
 import './ReadArticle.css';
 
 // Scrolled this far through the article (fraction of scrollable height) marks it
-// completed. Mirrors mobile's COMPLETED_PROGRESS_THRESHOLD.
+// completed. The mobile apps use the same threshold.
 const COMPLETED_THRESHOLD = 0.95;
 // Throttle persisting scroll position while the user is actively scrolling,
 // so progress survives the app being closed mid-read instead of only being
@@ -27,8 +27,7 @@ interface ReaderNavState {
 
 // The article reader (/feed/:id, /reads/:id): full sanitized content and reader
 // actions. Reads items persist scroll progress and status; Feed items are
-// skim-only (no progress writes) and offer Save to Reads instead of Archive. Mirrors mobile's ReadArticleDetailScreen,
-// adapted to DOM scroll events and react-router navigation.
+// skim-only (no progress writes) and offer Save to Reads instead of Archive.
 export default function ReadArticle() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();

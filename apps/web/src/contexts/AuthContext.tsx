@@ -7,7 +7,7 @@ import {
 } from 'react';
 import { AuthService, type User, loadServerUrl } from '@cairn/shared';
 
-// Same shape as the mobile AuthContext (web_app_requirements.md §Auth state):
+// Auth state for the app (web_app_requirements.md §Auth state):
 // user, isAuthenticated, isLoading, login, logout, plus the "clear tokens →
 // broadcast logout" listener that resets state when a service wipes tokens.
 interface AuthContextType {

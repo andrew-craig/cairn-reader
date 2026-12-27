@@ -157,42 +157,6 @@ func (h *SubscriptionHandler) ListSubscriptions(w http.ResponseWriter, r *http.R
 	api.WriteSuccess(w, http.StatusOK, response, "v1")
 }
 
-// EnableFeed handles PATCH /api/v1/source/rss/feed/{feed_id}/enable
-// Note: This handler is not currently registered in the router. Use UpdateFeed instead.
-func (h *SubscriptionHandler) EnableFeed(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	// Parse feed ID from URL
-	feedIDStr := chi.URLParam(r, "feed_id")
-	feedID, err := uuid.Parse(feedIDStr)
-	if err != nil {
-		api.WriteError(w, http.StatusBadRequest, api.ErrCodeBadRequest, "Invalid feed ID format", nil, "v1")
-		return
-	}
-
-	// Enable feed
-	if err := h.feedService.EnableFeed(ctx, feedID); err != nil {
-		if strings.Contains(err.Error(), "not found") {
-			api.WriteError(w, http.StatusNotFound, api.ErrCodeNotFound, "Feed not found", nil, "v1")
-			return
-		}
-		if strings.Contains(err.Error(), "already active") {
-			api.WriteError(w, http.StatusBadRequest, api.ErrCodeBadRequest, "Feed is already active", nil, "v1")
-			return
-		}
-
-		slog.Error("Error enabling feed", "error", err)
-		api.WriteError(w, http.StatusInternalServerError, api.ErrCodeInternal, "Failed to enable feed", nil, "v1")
-		return
-	}
-
-	// Return success response
-	api.WriteSuccess(w, http.StatusOK, dto.MessageResponse{
-		Message: "Feed successfully enabled",
-		Success: true,
-	}, "v1")
-}
-
 // UpdateFeed handles PATCH /api/v1/source/rss/feed/{feed_id}
 // Generic feed update endpoint that accepts a request body with fields to update
 func (h *SubscriptionHandler) UpdateFeed(w http.ResponseWriter, r *http.Request) {

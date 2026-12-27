@@ -26,7 +26,7 @@ func NewContentHandler(contentService service.ContentService) *ContentHandler {
 	}
 }
 
-// CreateContent handles POST /api/v1/contents
+// CreateContent handles POST /api/v1/content
 func (h *ContentHandler) CreateContent(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxContentBodySize)
 
@@ -78,7 +78,7 @@ func (h *ContentHandler) CreateContent(w http.ResponseWriter, r *http.Request) {
 	api.WriteSuccess(w, http.StatusCreated, response, "v1")
 }
 
-// UpdateContent handles PUT /api/v1/contents/:id
+// UpdateContent handles PUT /api/v1/content/:content_id
 func (h *ContentHandler) UpdateContent(w http.ResponseWriter, r *http.Request) {
 	// Get content ID from URL
 	idStr := chi.URLParam(r, "content_id")
@@ -123,7 +123,7 @@ func (h *ContentHandler) UpdateContent(w http.ResponseWriter, r *http.Request) {
 	api.WriteSuccess(w, http.StatusOK, response, "v1")
 }
 
-// GetContent handles GET /api/v1/contents/:id
+// GetContent handles GET /api/v1/content/:content_id
 func (h *ContentHandler) GetContent(w http.ResponseWriter, r *http.Request) {
 	// Get content ID from URL
 	idStr := chi.URLParam(r, "content_id")
