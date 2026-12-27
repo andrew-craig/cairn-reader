@@ -18,8 +18,8 @@ type UserRepository interface {
 	// CreateUser creates a new user with email and password
 	CreateUser(ctx context.Context, email, passwordHash string) (*models.User, error)
 
-	// CreateMobileUser creates a new mobile-only user with Expo device ID
-	CreateMobileUser(ctx context.Context, expoDeviceID string) (*models.User, error)
+	// CreateMobileUser creates a new mobile-only user with a device ID
+	CreateMobileUser(ctx context.Context, deviceID string) (*models.User, error)
 
 	// GetUserByID retrieves a user by their ID
 	GetUserByID(ctx context.Context, id uuid.UUID) (*models.User, error)
@@ -27,8 +27,8 @@ type UserRepository interface {
 	// GetUserByEmail retrieves a user by their email address
 	GetUserByEmail(ctx context.Context, email string) (*models.User, error)
 
-	// GetUserByExpoDeviceID retrieves a user by their Expo device ID
-	GetUserByExpoDeviceID(ctx context.Context, expoDeviceID string) (*models.User, error)
+	// GetUserByDeviceID retrieves a user by their device ID
+	GetUserByDeviceID(ctx context.Context, deviceID string) (*models.User, error)
 
 	// UpgradeAccount adds email and password to a mobile-only account
 	UpgradeAccount(ctx context.Context, id uuid.UUID, email, passwordHash string) (*models.User, error)
@@ -77,16 +77,16 @@ func (r *userRepository) CreateUser(ctx context.Context, email, passwordHash str
 		ID:           uuid.New(),
 		Email:        &email,
 		PasswordHash: &passwordHash,
-		ExpoDeviceID: nil,
+		DeviceID:     nil,
 		CreatedAt:    time.Now().UTC(),
 		UpdatedAt:    time.Now().UTC(),
 		LastLoginAt:  nil,
 	}
 
 	query := `
-		INSERT INTO users (id, email, password_hash, expo_device_id, email_verified, created_at, updated_at, last_login_at)
+		INSERT INTO users (id, email, password_hash, device_id, email_verified, created_at, updated_at, last_login_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		RETURNING id, email, password_hash, expo_device_id, email_verified, created_at, updated_at, last_login_at,
+		RETURNING id, email, password_hash, device_id, email_verified, created_at, updated_at, last_login_at,
 		          failed_login_attempts, locked_until, last_failed_login_at
 	`
 
@@ -96,7 +96,7 @@ func (r *userRepository) CreateUser(ctx context.Context, email, passwordHash str
 		user.ID,
 		user.Email,
 		user.PasswordHash,
-		user.ExpoDeviceID,
+		user.DeviceID,
 		user.EmailVerified,
 		user.CreatedAt,
 		user.UpdatedAt,
@@ -105,7 +105,7 @@ func (r *userRepository) CreateUser(ctx context.Context, email, passwordHash str
 		&user.ID,
 		&user.Email,
 		&user.PasswordHash,
-		&user.ExpoDeviceID,
+		&user.DeviceID,
 		&user.EmailVerified,
 		&user.CreatedAt,
 		&user.UpdatedAt,
@@ -127,9 +127,9 @@ func (r *userRepository) CreateUser(ctx context.Context, email, passwordHash str
 	return user, nil
 }
 
-// CreateMobileUser creates a new mobile-only user with Expo device ID
-func (r *userRepository) CreateMobileUser(ctx context.Context, expoDeviceID string) (*models.User, error) {
-	if expoDeviceID == "" {
+// CreateMobileUser creates a new mobile-only user with a device ID
+func (r *userRepository) CreateMobileUser(ctx context.Context, deviceID string) (*models.User, error) {
+	if deviceID == "" {
 		return nil, apperrors.ErrInvalidUserData
 	}
 
@@ -137,16 +137,16 @@ func (r *userRepository) CreateMobileUser(ctx context.Context, expoDeviceID stri
 		ID:           uuid.New(),
 		Email:        nil,
 		PasswordHash: nil,
-		ExpoDeviceID: &expoDeviceID,
+		DeviceID:     &deviceID,
 		CreatedAt:    time.Now().UTC(),
 		UpdatedAt:    time.Now().UTC(),
 		LastLoginAt:  nil,
 	}
 
 	query := `
-		INSERT INTO users (id, email, password_hash, expo_device_id, email_verified, created_at, updated_at, last_login_at)
+		INSERT INTO users (id, email, password_hash, device_id, email_verified, created_at, updated_at, last_login_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		RETURNING id, email, password_hash, expo_device_id, email_verified, created_at, updated_at, last_login_at,
+		RETURNING id, email, password_hash, device_id, email_verified, created_at, updated_at, last_login_at,
 		          failed_login_attempts, locked_until, last_failed_login_at
 	`
 
@@ -156,7 +156,7 @@ func (r *userRepository) CreateMobileUser(ctx context.Context, expoDeviceID stri
 		user.ID,
 		user.Email,
 		user.PasswordHash,
-		user.ExpoDeviceID,
+		user.DeviceID,
 		user.EmailVerified,
 		user.CreatedAt,
 		user.UpdatedAt,
@@ -165,7 +165,7 @@ func (r *userRepository) CreateMobileUser(ctx context.Context, expoDeviceID stri
 		&user.ID,
 		&user.Email,
 		&user.PasswordHash,
-		&user.ExpoDeviceID,
+		&user.DeviceID,
 		&user.EmailVerified,
 		&user.CreatedAt,
 		&user.UpdatedAt,
@@ -192,7 +192,7 @@ func (r *userRepository) GetUserByID(ctx context.Context, id uuid.UUID) (*models
 	user := &models.User{}
 
 	query := `
-		SELECT id, email, password_hash, expo_device_id, email_verified, created_at, updated_at, last_login_at,
+		SELECT id, email, password_hash, device_id, email_verified, created_at, updated_at, last_login_at,
 		       failed_login_attempts, locked_until, last_failed_login_at
 		FROM users
 		WHERE id = $1
@@ -202,7 +202,7 @@ func (r *userRepository) GetUserByID(ctx context.Context, id uuid.UUID) (*models
 		&user.ID,
 		&user.Email,
 		&user.PasswordHash,
-		&user.ExpoDeviceID,
+		&user.DeviceID,
 		&user.EmailVerified,
 		&user.CreatedAt,
 		&user.UpdatedAt,
@@ -231,7 +231,7 @@ func (r *userRepository) GetUserByEmail(ctx context.Context, email string) (*mod
 	user := &models.User{}
 
 	query := `
-		SELECT id, email, password_hash, expo_device_id, email_verified, created_at, updated_at, last_login_at,
+		SELECT id, email, password_hash, device_id, email_verified, created_at, updated_at, last_login_at,
 		       failed_login_attempts, locked_until, last_failed_login_at
 		FROM users
 		WHERE email = $1
@@ -241,7 +241,7 @@ func (r *userRepository) GetUserByEmail(ctx context.Context, email string) (*mod
 		&user.ID,
 		&user.Email,
 		&user.PasswordHash,
-		&user.ExpoDeviceID,
+		&user.DeviceID,
 		&user.EmailVerified,
 		&user.CreatedAt,
 		&user.UpdatedAt,
@@ -261,26 +261,26 @@ func (r *userRepository) GetUserByEmail(ctx context.Context, email string) (*mod
 	return user, nil
 }
 
-// GetUserByExpoDeviceID retrieves a user by their Expo device ID
-func (r *userRepository) GetUserByExpoDeviceID(ctx context.Context, expoDeviceID string) (*models.User, error) {
-	if expoDeviceID == "" {
+// GetUserByDeviceID retrieves a user by their device ID
+func (r *userRepository) GetUserByDeviceID(ctx context.Context, deviceID string) (*models.User, error) {
+	if deviceID == "" {
 		return nil, apperrors.ErrInvalidUserData
 	}
 
 	user := &models.User{}
 
 	query := `
-		SELECT id, email, password_hash, expo_device_id, email_verified, created_at, updated_at, last_login_at,
+		SELECT id, email, password_hash, device_id, email_verified, created_at, updated_at, last_login_at,
 		       failed_login_attempts, locked_until, last_failed_login_at
 		FROM users
-		WHERE expo_device_id = $1
+		WHERE device_id = $1
 	`
 
-	err := r.db.Pool.QueryRow(ctx, query, expoDeviceID).Scan(
+	err := r.db.Pool.QueryRow(ctx, query, deviceID).Scan(
 		&user.ID,
 		&user.Email,
 		&user.PasswordHash,
-		&user.ExpoDeviceID,
+		&user.DeviceID,
 		&user.EmailVerified,
 		&user.CreatedAt,
 		&user.UpdatedAt,
@@ -294,7 +294,7 @@ func (r *userRepository) GetUserByExpoDeviceID(ctx context.Context, expoDeviceID
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, apperrors.ErrUserNotFound
 		}
-		return nil, fmt.Errorf("failed to get user by expo device ID: %w", err)
+		return nil, fmt.Errorf("failed to get user by device ID: %w", err)
 	}
 
 	return user, nil
@@ -325,7 +325,7 @@ func (r *userRepository) UpgradeAccount(ctx context.Context, id uuid.UUID, email
 		UPDATE users
 		SET email = $1, password_hash = $2, updated_at = $3
 		WHERE id = $4
-		RETURNING id, email, password_hash, expo_device_id, email_verified, created_at, updated_at, last_login_at,
+		RETURNING id, email, password_hash, device_id, email_verified, created_at, updated_at, last_login_at,
 		          failed_login_attempts, locked_until, last_failed_login_at
 	`
 
@@ -340,7 +340,7 @@ func (r *userRepository) UpgradeAccount(ctx context.Context, id uuid.UUID, email
 		&user.ID,
 		&user.Email,
 		&user.PasswordHash,
-		&user.ExpoDeviceID,
+		&user.DeviceID,
 		&user.EmailVerified,
 		&user.CreatedAt,
 		&user.UpdatedAt,
@@ -374,7 +374,7 @@ func (r *userRepository) UpdatePasswordHash(ctx context.Context, id uuid.UUID, p
 		UPDATE users
 		SET password_hash = $1, updated_at = $2
 		WHERE id = $3
-		RETURNING id, email, password_hash, expo_device_id, email_verified, created_at, updated_at, last_login_at,
+		RETURNING id, email, password_hash, device_id, email_verified, created_at, updated_at, last_login_at,
 		          failed_login_attempts, locked_until, last_failed_login_at
 	`
 
@@ -389,7 +389,7 @@ func (r *userRepository) UpdatePasswordHash(ctx context.Context, id uuid.UUID, p
 		&user.ID,
 		&user.Email,
 		&user.PasswordHash,
-		&user.ExpoDeviceID,
+		&user.DeviceID,
 		&user.EmailVerified,
 		&user.CreatedAt,
 		&user.UpdatedAt,
@@ -553,11 +553,11 @@ func (r *userRepository) ConsumeEmailVerificationToken(ctx context.Context, toke
 	err = tx.QueryRow(ctx,
 		`UPDATE users SET email_verified = TRUE, updated_at = NOW()
 		 WHERE id = $1
-		 RETURNING id, email, password_hash, expo_device_id, email_verified, created_at, updated_at, last_login_at,
+		 RETURNING id, email, password_hash, device_id, email_verified, created_at, updated_at, last_login_at,
 		           failed_login_attempts, locked_until, last_failed_login_at`,
 		userID,
 	).Scan(
-		&user.ID, &user.Email, &user.PasswordHash, &user.ExpoDeviceID,
+		&user.ID, &user.Email, &user.PasswordHash, &user.DeviceID,
 		&user.EmailVerified, &user.CreatedAt, &user.UpdatedAt, &user.LastLoginAt,
 		&user.FailedLoginAttempts, &user.LockedUntil, &user.LastFailedLoginAt,
 	)

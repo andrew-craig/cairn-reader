@@ -80,6 +80,7 @@ test/integration/
 ├── auth_registration_test.go  # Integration tests (all tagged `integration`)
 ├── auth_login_test.go
 ├── auth_token_test.go
+├── device_id_migration_test.go
 └── user_management_test.go
 ```
 

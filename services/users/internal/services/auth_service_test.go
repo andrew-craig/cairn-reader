@@ -129,7 +129,7 @@ func cleanupTestUserByEmail(t *testing.T, db *database.DB, email string) {
 // cleanupTestUserByDeviceID removes a test user by device ID
 func cleanupTestUserByDeviceID(t *testing.T, db *database.DB, deviceID string) {
 	var userID uuid.UUID
-	err := db.Pool.QueryRow(context.Background(), "SELECT id FROM users WHERE expo_device_id = $1", deviceID).Scan(&userID)
+	err := db.Pool.QueryRow(context.Background(), "SELECT id FROM users WHERE device_id = $1", deviceID).Scan(&userID)
 	if err == nil {
 		cleanupTestUser(t, db, userID)
 	}
@@ -280,8 +280,8 @@ func TestAuthService_RegisterMobile(t *testing.T) {
 		// Verify user data
 		assert.NotNil(t, resp.User)
 		assert.NotEqual(t, uuid.Nil, resp.User.ID)
-		assert.NotNil(t, resp.User.ExpoDeviceID)
-		assert.Equal(t, deviceID, *resp.User.ExpoDeviceID)
+		assert.NotNil(t, resp.User.DeviceID)
+		assert.Equal(t, deviceID, *resp.User.DeviceID)
 		assert.Nil(t, resp.User.Email)
 		assert.Nil(t, resp.User.PasswordHash)
 
@@ -439,7 +439,7 @@ func TestAuthService_LoginMobile(t *testing.T) {
 		// Verify user data
 		assert.NotNil(t, loginResp.User)
 		assert.Equal(t, registerResp.User.ID, loginResp.User.ID)
-		assert.Equal(t, deviceID, *loginResp.User.ExpoDeviceID)
+		assert.Equal(t, deviceID, *loginResp.User.DeviceID)
 
 		// Verify tokens
 		assert.NotEmpty(t, loginResp.AccessToken)

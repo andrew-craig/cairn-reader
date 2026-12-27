@@ -8,9 +8,9 @@ import (
 
 // User represents a user account in the system.
 // Users can be one of three types based on which fields are populated:
-// - Mobile-only: expo_device_id is NOT NULL, email and password_hash are NULL
-// - Email-only: email and password_hash are NOT NULL, expo_device_id is NULL
-// - Hybrid: all three fields (email, password_hash, expo_device_id) are NOT NULL
+// - Mobile-only: device_id is NOT NULL, email and password_hash are NULL
+// - Email-only: email and password_hash are NOT NULL, device_id is NULL
+// - Hybrid: all three fields (email, password_hash, device_id) are NOT NULL
 type User struct {
 	// ID is the unique identifier for the user
 	ID uuid.UUID `json:"id" db:"id"`
@@ -22,9 +22,9 @@ type User struct {
 	// This field is never included in JSON responses
 	PasswordHash *string `json:"-" db:"password_hash"`
 
-	// ExpoDeviceID is the Expo Application Installation ID (nullable for email-only accounts)
+	// DeviceID is the iOS identifierForVendor or Android ANDROID_ID (nullable for email-only accounts)
 	// This field is never included in JSON responses as it's treated as a credential
-	ExpoDeviceID *string `json:"-" db:"expo_device_id"`
+	DeviceID *string `json:"-" db:"device_id"`
 
 	// EmailVerified indicates whether the user has verified their email address
 	EmailVerified bool `json:"email_verified" db:"email_verified"`
@@ -54,21 +54,21 @@ func (u *User) IsLocked() bool {
 }
 
 // IsMobileOnly returns true if the user account is mobile-only
-// (has expo_device_id but no email/password)
+// (has device_id but no email/password)
 func (u *User) IsMobileOnly() bool {
-	return u.ExpoDeviceID != nil && u.Email == nil && u.PasswordHash == nil
+	return u.DeviceID != nil && u.Email == nil && u.PasswordHash == nil
 }
 
 // IsEmailOnly returns true if the user account is email-only
-// (has email/password but no expo_device_id)
+// (has email/password but no device_id)
 func (u *User) IsEmailOnly() bool {
-	return u.Email != nil && u.PasswordHash != nil && u.ExpoDeviceID == nil
+	return u.Email != nil && u.PasswordHash != nil && u.DeviceID == nil
 }
 
 // IsHybrid returns true if the user account is hybrid
-// (has both email/password and expo_device_id)
+// (has both email/password and device_id)
 func (u *User) IsHybrid() bool {
-	return u.Email != nil && u.PasswordHash != nil && u.ExpoDeviceID != nil
+	return u.Email != nil && u.PasswordHash != nil && u.DeviceID != nil
 }
 
 // CanLoginWithEmail returns true if the user can authenticate with email/password

@@ -311,7 +311,7 @@ func TestRegisterMobile(t *testing.T) {
 
 	t.Run("Valid mobile registration", func(t *testing.T) {
 		reqBody := RegisterMobileRequest{
-			ExpoDeviceID: "test-device-123",
+			DeviceID: "test-device-123",
 		}
 		body, _ := json.Marshal(reqBody)
 
@@ -357,12 +357,12 @@ func TestRegisterMobile(t *testing.T) {
 		handler.RegisterMobile(w, req)
 
 		assert.Equal(t, http.StatusBadRequest, w.Code)
-		assert.Contains(t, w.Body.String(), "expo_device_id is required")
+		assert.Contains(t, w.Body.String(), "device_id is required")
 	})
 
 	t.Run("Duplicate device ID returns 409", func(t *testing.T) {
 		reqBody := RegisterMobileRequest{
-			ExpoDeviceID: "duplicate-device",
+			DeviceID: "duplicate-device",
 		}
 		body, _ := json.Marshal(reqBody)
 
@@ -390,7 +390,7 @@ func TestRegisterMobile(t *testing.T) {
 
 	t.Run("Device info and IP capture", func(t *testing.T) {
 		reqBody := RegisterMobileRequest{
-			ExpoDeviceID: "device-with-info",
+			DeviceID: "device-with-info",
 		}
 		body, _ := json.Marshal(reqBody)
 
@@ -416,7 +416,7 @@ func TestRegisterMobile_BodyTooLarge(t *testing.T) {
 	defer cleanup()
 
 	reqBody := RegisterMobileRequest{
-		ExpoDeviceID: strings.Repeat("a", maxRequestBodySize+1),
+		DeviceID: strings.Repeat("a", maxRequestBodySize+1),
 	}
 	body, _ := json.Marshal(reqBody)
 
@@ -585,7 +585,7 @@ func TestLoginMobile(t *testing.T) {
 
 	// Create a mobile-only user
 	deviceID := "mobile-login-device"
-	reqBody := RegisterMobileRequest{ExpoDeviceID: deviceID}
+	reqBody := RegisterMobileRequest{DeviceID: deviceID}
 	body, _ := json.Marshal(reqBody)
 
 	req := httptest.NewRequest(http.MethodPost, "/auth/register/mobile", bytes.NewBuffer(body))
@@ -600,7 +600,7 @@ func TestLoginMobile(t *testing.T) {
 
 	t.Run("Valid device ID login", func(t *testing.T) {
 		loginBody := LoginMobileRequest{
-			ExpoDeviceID: deviceID,
+			DeviceID: deviceID,
 		}
 		body, _ := json.Marshal(loginBody)
 
@@ -643,7 +643,7 @@ func TestLoginMobile(t *testing.T) {
 
 	t.Run("Invalid device ID returns 401", func(t *testing.T) {
 		loginBody := LoginMobileRequest{
-			ExpoDeviceID: "nonexistent-device",
+			DeviceID: "nonexistent-device",
 		}
 		body, _ := json.Marshal(loginBody)
 
@@ -665,7 +665,7 @@ func TestLoginMobile_BodyTooLarge(t *testing.T) {
 	defer cleanup()
 
 	loginBody := LoginMobileRequest{
-		ExpoDeviceID: strings.Repeat("a", maxRequestBodySize+1),
+		DeviceID: strings.Repeat("a", maxRequestBodySize+1),
 	}
 	body, _ := json.Marshal(loginBody)
 

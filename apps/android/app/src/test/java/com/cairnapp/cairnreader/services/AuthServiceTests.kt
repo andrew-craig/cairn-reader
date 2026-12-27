@@ -389,7 +389,7 @@ class AuthLoginTests {
 
         auth.loginWithDevice()
 
-        assertEquals(jsonObject("""{"expo_device_id":"9774d56d682e549c"}"""), server.requests[0].jsonBody)
+        assertEquals(jsonObject("""{"device_id":"9774d56d682e549c"}"""), server.requests[0].jsonBody)
     }
 
     @Test

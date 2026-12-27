@@ -28,10 +28,10 @@ nonisolated struct EmailCredentials: Encodable, Sendable {
     let password: String
 }
 
-/// Body of `POST /auth/login/mobile` and `POST /auth/register/mobile`. The field keeps its Expo
-/// name on the wire (`expo_device_id`); the iOS value is `identifierForVendor`.
+/// Body of `POST /auth/login/mobile` and `POST /auth/register/mobile`. The iOS value is
+/// `identifierForVendor`.
 nonisolated struct DeviceCredentials: Encodable, Sendable {
-    let expoDeviceId: String
+    let deviceId: String
 }
 
 /// Body of `POST /auth/refresh` and `POST /auth/logout`.

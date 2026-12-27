@@ -78,7 +78,7 @@ func TestUserRepository_CreateUser(t *testing.T) {
 		assert.Equal(t, email, *user.Email)
 		assert.NotNil(t, user.PasswordHash)
 		assert.Equal(t, passwordHash, *user.PasswordHash)
-		assert.Nil(t, user.ExpoDeviceID)
+		assert.Nil(t, user.DeviceID)
 		assert.False(t, user.CreatedAt.IsZero())
 		assert.False(t, user.UpdatedAt.IsZero())
 		assert.Nil(t, user.LastLoginAt)
@@ -136,8 +136,8 @@ func TestUserRepository_CreateMobileUser(t *testing.T) {
 		assert.NotEqual(t, uuid.Nil, user.ID)
 		assert.Nil(t, user.Email)
 		assert.Nil(t, user.PasswordHash)
-		assert.NotNil(t, user.ExpoDeviceID)
-		assert.Equal(t, deviceID, *user.ExpoDeviceID)
+		assert.NotNil(t, user.DeviceID)
+		assert.Equal(t, deviceID, *user.DeviceID)
 		assert.False(t, user.CreatedAt.IsZero())
 		assert.False(t, user.UpdatedAt.IsZero())
 		assert.Nil(t, user.LastLoginAt)
@@ -199,7 +199,7 @@ func TestUserRepository_GetUserByID(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotNil(t, retrieved)
 		assert.Equal(t, created.ID, retrieved.ID)
-		assert.Equal(t, deviceID, *retrieved.ExpoDeviceID)
+		assert.Equal(t, deviceID, *retrieved.DeviceID)
 	})
 
 	t.Run("not found", func(t *testing.T) {
@@ -246,7 +246,7 @@ func TestUserRepository_GetUserByEmail(t *testing.T) {
 	})
 }
 
-func TestUserRepository_GetUserByExpoDeviceID(t *testing.T) {
+func TestUserRepository_GetUserByDeviceID(t *testing.T) {
 	db := setupTestDB(t)
 	defer db.Close()
 
@@ -259,22 +259,22 @@ func TestUserRepository_GetUserByExpoDeviceID(t *testing.T) {
 		require.NoError(t, err)
 		defer cleanupTestUser(t, db, created.ID)
 
-		retrieved, err := repo.GetUserByExpoDeviceID(ctx, deviceID)
+		retrieved, err := repo.GetUserByDeviceID(ctx, deviceID)
 		require.NoError(t, err)
 		assert.NotNil(t, retrieved)
 		assert.Equal(t, created.ID, retrieved.ID)
-		assert.Equal(t, deviceID, *retrieved.ExpoDeviceID)
+		assert.Equal(t, deviceID, *retrieved.DeviceID)
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		user, err := repo.GetUserByExpoDeviceID(ctx, "nonexistent-device")
+		user, err := repo.GetUserByDeviceID(ctx, "nonexistent-device")
 		assert.Error(t, err)
 		assert.Nil(t, user)
 		assert.ErrorIs(t, err, apperrors.ErrUserNotFound)
 	})
 
 	t.Run("empty device ID", func(t *testing.T) {
-		user, err := repo.GetUserByExpoDeviceID(ctx, "")
+		user, err := repo.GetUserByDeviceID(ctx, "")
 		assert.Error(t, err)
 		assert.Nil(t, user)
 		assert.ErrorIs(t, err, apperrors.ErrInvalidUserData)
@@ -305,7 +305,7 @@ func TestUserRepository_UpgradeAccount(t *testing.T) {
 		assert.Equal(t, created.ID, upgraded.ID)
 		assert.Equal(t, email, *upgraded.Email)
 		assert.Equal(t, passwordHash, *upgraded.PasswordHash)
-		assert.Equal(t, deviceID, *upgraded.ExpoDeviceID)
+		assert.Equal(t, deviceID, *upgraded.DeviceID)
 		assert.True(t, upgraded.IsHybrid())
 		assert.True(t, upgraded.UpdatedAt.After(created.UpdatedAt))
 	})

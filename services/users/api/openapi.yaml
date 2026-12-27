@@ -223,12 +223,12 @@ paths:
             schema:
               type: object
               properties:
-                expo_device_id:
+                device_id:
                   type: string
                   description: Device ID (Android `ANDROID_ID` or iOS `identifierForVendor`)
                   example: XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX
               required:
-                - expo_device_id
+                - device_id
       responses:
         '201':
           description: Mobile user registered successfully
@@ -345,12 +345,12 @@ paths:
             schema:
               type: object
               properties:
-                expo_device_id:
+                device_id:
                   type: string
                   description: Device ID (Android `ANDROID_ID` or iOS `identifierForVendor`)
                   example: XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX
               required:
-                - expo_device_id
+                - device_id
       responses:
         '200':
           description: Login successful

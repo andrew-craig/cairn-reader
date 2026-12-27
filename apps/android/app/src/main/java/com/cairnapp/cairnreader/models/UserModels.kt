@@ -32,11 +32,11 @@ data class AuthResponse(
 data class EmailCredentials(val email: String, val password: String)
 
 /**
- * Body of `POST /auth/login/mobile` and `POST /auth/register/mobile`. The field keeps its Expo name
- * on the wire (`expo_device_id`); the Android value is `Settings.Secure.ANDROID_ID`.
+ * Body of `POST /auth/login/mobile` and `POST /auth/register/mobile`. The Android value is
+ * `Settings.Secure.ANDROID_ID`.
  */
 @Serializable
-data class DeviceCredentials(val expoDeviceId: String)
+data class DeviceCredentials(val deviceId: String)
 
 /** Body of `POST /auth/refresh` and `POST /auth/logout`. */
 @Serializable

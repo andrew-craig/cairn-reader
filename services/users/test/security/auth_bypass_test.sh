@@ -174,7 +174,7 @@ echo "Test 12: Path traversal in user ID"
 register=$(curl -s "$BASE_URL/api/v1/auth/register/mobile" \
     -X POST \
     -H "Content-Type: application/json" \
-    -d "{\"expo_device_id\":\"security-test-$(date +%s%N)\"}")
+    -d "{\"device_id\":\"security-test-$(date +%s%N)\"}")
 access_token=$(echo "$register" | grep -o '"access_token":"[^"]*"' | cut -d'"' -f4)
 # --path-as-is: otherwise curl collapses the ../ segments and never sends the traversal
 response=$(curl -s --path-as-is -w "\n%{http_code}" "$BASE_URL/api/v1/user/../../../etc/passwd" \

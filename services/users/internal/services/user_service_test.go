@@ -176,7 +176,7 @@ func TestUserService_UpgradeAccount(t *testing.T) {
 		assert.Equal(t, email, *upgradedUser.Email)
 		assert.NotNil(t, upgradedUser.PasswordHash)
 		assert.NotEqual(t, password, *upgradedUser.PasswordHash) // Should be hashed
-		assert.Equal(t, deviceID, *upgradedUser.ExpoDeviceID)
+		assert.Equal(t, deviceID, *upgradedUser.DeviceID)
 	})
 
 	t.Run("unauthorized upgrade", func(t *testing.T) {

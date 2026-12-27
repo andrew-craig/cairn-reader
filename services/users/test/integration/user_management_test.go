@@ -123,7 +123,7 @@ func TestUserService_UpgradeAccount_Integration(t *testing.T) {
 
 		// Verify it's now hybrid
 		assert.Equal(t, email, *upgradedUser.Email)
-		assert.Equal(t, deviceID, *upgradedUser.ExpoDeviceID)
+		assert.Equal(t, deviceID, *upgradedUser.DeviceID)
 		assert.NotNil(t, upgradedUser.PasswordHash)
 		assert.True(t, upgradedUser.IsHybrid())
 		assert.False(t, upgradedUser.IsMobileOnly())

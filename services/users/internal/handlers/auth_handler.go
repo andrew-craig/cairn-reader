@@ -35,7 +35,7 @@ type RegisterRequest struct {
 
 // RegisterMobileRequest represents the request body for mobile device registration
 type RegisterMobileRequest struct {
-	ExpoDeviceID string `json:"expo_device_id"`
+	DeviceID string `json:"device_id"`
 }
 
 // LoginRequest represents the request body for email/password login
@@ -46,7 +46,7 @@ type LoginRequest struct {
 
 // LoginMobileRequest represents the request body for mobile device login
 type LoginMobileRequest struct {
-	ExpoDeviceID string `json:"expo_device_id"`
+	DeviceID string `json:"device_id"`
 }
 
 // RefreshRequest represents the request body for token refresh
@@ -101,7 +101,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 }
 
 // RegisterMobile handles POST /auth/register/mobile
-// Creates a new mobile-only account with Expo device ID
+// Creates a new mobile-only account with a device ID
 func (h *AuthHandler) RegisterMobile(w http.ResponseWriter, r *http.Request) {
 	var req RegisterMobileRequest
 	if err := decodeJSONBody(w, r, &req); err != nil {
@@ -109,8 +109,8 @@ func (h *AuthHandler) RegisterMobile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Validate required fields
-	if req.ExpoDeviceID == "" {
-		api.WriteError(w, http.StatusBadRequest, api.ErrCodeBadRequest, "expo_device_id is required", nil, "v1")
+	if req.DeviceID == "" {
+		api.WriteError(w, http.StatusBadRequest, api.ErrCodeBadRequest, "device_id is required", nil, "v1")
 		return
 	}
 
@@ -121,7 +121,7 @@ func (h *AuthHandler) RegisterMobile(w http.ResponseWriter, r *http.Request) {
 	// Register mobile user
 	authResp, err := h.authService.RegisterMobile(
 		r.Context(),
-		req.ExpoDeviceID,
+		req.DeviceID,
 		deviceInfo,
 		ipAddress,
 	)
@@ -168,7 +168,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 }
 
 // LoginMobile handles POST /auth/login/mobile
-// Authenticates a user with Expo device ID
+// Authenticates a user with a device ID
 func (h *AuthHandler) LoginMobile(w http.ResponseWriter, r *http.Request) {
 	var req LoginMobileRequest
 	if err := decodeJSONBody(w, r, &req); err != nil {
@@ -176,8 +176,8 @@ func (h *AuthHandler) LoginMobile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Validate required fields
-	if req.ExpoDeviceID == "" {
-		api.WriteError(w, http.StatusBadRequest, api.ErrCodeBadRequest, "expo_device_id is required", nil, "v1")
+	if req.DeviceID == "" {
+		api.WriteError(w, http.StatusBadRequest, api.ErrCodeBadRequest, "device_id is required", nil, "v1")
 		return
 	}
 
@@ -188,7 +188,7 @@ func (h *AuthHandler) LoginMobile(w http.ResponseWriter, r *http.Request) {
 	// Authenticate user
 	authResp, err := h.authService.LoginMobile(
 		r.Context(),
-		req.ExpoDeviceID,
+		req.DeviceID,
 		deviceInfo,
 		ipAddress,
 	)
