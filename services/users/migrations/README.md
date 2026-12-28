@@ -181,6 +181,14 @@ If two accounts have the same email in different capitalisation, migration 00001
    UPDATE schema_migrations SET version = 9, dirty = false;
    ```
 
+**Non-ASCII emails**: in a database with the `C` locale, Postgres lowercases only ASCII letters. An existing email with a capital such as `É` is then left as it is without an error, and that account can no longer log in. To find emails with non-ASCII characters (in a UTF-8 database), before or after migrating:
+
+```sql
+SELECT id, email FROM users WHERE octet_length(email) <> char_length(email);
+```
+
+If one contains a capital letter, set it to the lowercase form by hand.
+
 ### Connection Issues
 
 Ensure your database is running and connection parameters are correct:
