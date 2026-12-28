@@ -230,7 +230,7 @@ The following features are **not** included in the initial release:
 
 ### Authentication
 - Email/password signup
-- Mobile device authentication (device ID; iOS sends `identifierForVendor`, Android the `ANDROID_ID`, both in the `expo_device_id` field)
+- Mobile device authentication (device ID; iOS sends `identifierForVendor`, Android the `ANDROID_ID`, both in the `device_id` field)
 - Secure token-based authentication (JWT)
 - Account upgrade from device-only to email/password
 

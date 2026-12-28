@@ -295,7 +295,7 @@ vault kv get -field=value secret/jwt/private-key | head -1
 ### Service-Specific Notes
 
 **Account Types**: The service supports three account types:
-- **Mobile-only**: Authenticates with the device ID only (Android ID or iOS `identifierForVendor`, sent as `expo_device_id`)
+- **Mobile-only**: Authenticates with the device ID only (Android ID or iOS `identifierForVendor`, sent as `device_id`)
 - **Email-only**: Authenticates with email/password only
 - **Hybrid**: Upgraded mobile account, authenticates with email/password (device login disabled)
 

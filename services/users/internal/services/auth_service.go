@@ -66,14 +66,14 @@ type AuthService interface {
 	// Register creates a new user account with email and password
 	Register(ctx context.Context, email, password string) (*AuthResponse, error)
 
-	// RegisterMobile creates a new mobile-only account with Expo device ID
-	RegisterMobile(ctx context.Context, expoDeviceID, deviceInfo, ipAddress string) (*AuthResponse, error)
+	// RegisterMobile creates a new mobile-only account with a device ID
+	RegisterMobile(ctx context.Context, deviceID, deviceInfo, ipAddress string) (*AuthResponse, error)
 
 	// Login authenticates a user with email and password
 	Login(ctx context.Context, email, password, deviceInfo, ipAddress string) (*AuthResponse, error)
 
-	// LoginMobile authenticates a user with Expo device ID
-	LoginMobile(ctx context.Context, expoDeviceID, deviceInfo, ipAddress string) (*AuthResponse, error)
+	// LoginMobile authenticates a user with a device ID
+	LoginMobile(ctx context.Context, deviceID, deviceInfo, ipAddress string) (*AuthResponse, error)
 
 	// RefreshAccessToken validates a refresh token and issues a new access token
 	RefreshAccessToken(ctx context.Context, refreshToken, deviceInfo, ipAddress string) (*AuthResponse, error)
@@ -178,15 +178,15 @@ func (s *authService) Register(ctx context.Context, email, password string) (*Au
 	return s.generateAuthResponse(ctx, user, nil, nil)
 }
 
-// RegisterMobile creates a new mobile-only account with Expo device ID
-func (s *authService) RegisterMobile(ctx context.Context, expoDeviceID, deviceInfo, ipAddress string) (*AuthResponse, error) {
+// RegisterMobile creates a new mobile-only account with a device ID
+func (s *authService) RegisterMobile(ctx context.Context, deviceID, deviceInfo, ipAddress string) (*AuthResponse, error) {
 	// Validate input
-	if expoDeviceID == "" {
+	if deviceID == "" {
 		return nil, ErrInvalidInput
 	}
 
 	// Create mobile user
-	user, err := s.userRepo.CreateMobileUser(ctx, expoDeviceID)
+	user, err := s.userRepo.CreateMobileUser(ctx, deviceID)
 	if err != nil {
 		if errors.Is(err, apperrors.ErrUserAlreadyExists) {
 			return nil, ErrAccountExists
@@ -308,15 +308,15 @@ func (s *authService) Login(ctx context.Context, email, password, deviceInfo, ip
 	return s.generateAuthResponse(ctx, user, deviceInfoPtr, ipAddressPtr)
 }
 
-// LoginMobile authenticates a user with Expo device ID
-func (s *authService) LoginMobile(ctx context.Context, expoDeviceID, deviceInfo, ipAddress string) (*AuthResponse, error) {
+// LoginMobile authenticates a user with a device ID
+func (s *authService) LoginMobile(ctx context.Context, deviceID, deviceInfo, ipAddress string) (*AuthResponse, error) {
 	// Validate input
-	if expoDeviceID == "" {
+	if deviceID == "" {
 		return nil, ErrInvalidInput
 	}
 
-	// Retrieve user by Expo device ID
-	user, err := s.userRepo.GetUserByExpoDeviceID(ctx, expoDeviceID)
+	// Retrieve user by device ID
+	user, err := s.userRepo.GetUserByDeviceID(ctx, deviceID)
 	if err != nil {
 		if errors.Is(err, apperrors.ErrUserNotFound) {
 			auditEvent("login_failure",

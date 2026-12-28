@@ -53,7 +53,7 @@ func TestAuthService_Registration_Integration(t *testing.T) {
 		assert.NotEqual(t, uuid.Nil, response.User.ID)
 		assert.NotNil(t, response.User.Email)
 		assert.Equal(t, email, *response.User.Email)
-		assert.Nil(t, response.User.ExpoDeviceID)
+		assert.Nil(t, response.User.DeviceID)
 		assert.NotEmpty(t, response.AccessToken)
 		assert.NotEmpty(t, response.RefreshToken)
 		assert.Greater(t, response.ExpiresIn, int64(0))
@@ -166,13 +166,13 @@ func TestAuthService_MobileRegistration_Integration(t *testing.T) {
 		// Verify response structure
 		assert.NotEqual(t, uuid.Nil, response.User.ID)
 		assert.Nil(t, response.User.Email)
-		assert.NotNil(t, response.User.ExpoDeviceID)
-		assert.Equal(t, deviceID, *response.User.ExpoDeviceID)
+		assert.NotNil(t, response.User.DeviceID)
+		assert.Equal(t, deviceID, *response.User.DeviceID)
 		assert.NotEmpty(t, response.AccessToken)
 		assert.NotEmpty(t, response.RefreshToken)
 
 		// Verify user was created in database
-		user, err := env.UserRepo.GetUserByExpoDeviceID(ctx, deviceID)
+		user, err := env.UserRepo.GetUserByDeviceID(ctx, deviceID)
 		require.NoError(t, err)
 		assert.Equal(t, response.User.ID, user.ID)
 		assert.Nil(t, user.PasswordHash)
@@ -291,7 +291,7 @@ func TestAuthService_RegistrationEndToEnd_Integration(t *testing.T) {
 		assert.False(t, user.IsHybrid())
 
 		// Step 3: Verify device ID is stored
-		assert.Equal(t, deviceID, *user.ExpoDeviceID)
+		assert.Equal(t, deviceID, *user.DeviceID)
 
 		// Step 4: Verify no email or password
 		assert.Nil(t, user.Email)

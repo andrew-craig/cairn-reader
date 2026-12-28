@@ -207,7 +207,7 @@ services/users/
 │   │   ├── email_verification_service.go
 │   │   └── audit.go         # Audit logging helpers
 │   └── validation/          # Input validation (email)
-├── migrations/             # Database migrations (golang-migrate up/down pairs, 000001-000010; embed.go embeds them)
+├── migrations/             # Database migrations (golang-migrate up/down pairs, 000001-000011; embed.go embeds them)
 │   ├── 000001_create_users_table.up.sql
 │   ├── 000001_create_users_table.down.sql
 │   └── ...
@@ -235,7 +235,7 @@ CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email VARCHAR(255) UNIQUE,            -- Email (nullable for mobile-only)
     password_hash VARCHAR(255),           -- bcrypt hash (nullable for mobile-only)
-    expo_device_id VARCHAR(255) UNIQUE,   -- Device ID (nullable for email-only)
+    device_id VARCHAR(255) UNIQUE,        -- Device ID (nullable for email-only)
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),   -- maintained by the update_users_updated_at trigger
     last_login_at TIMESTAMP WITH TIME ZONE,
@@ -246,7 +246,7 @@ CREATE TABLE users (
 
     -- Valid account types: email+password, device ID, or both; email and password_hash are all-or-nothing
     CONSTRAINT check_account_type CHECK (
-        (email IS NOT NULL AND password_hash IS NOT NULL) OR (expo_device_id IS NOT NULL)
+        (email IS NOT NULL AND password_hash IS NOT NULL) OR (device_id IS NOT NULL)
     ),
     CONSTRAINT check_email_with_password CHECK (
         (email IS NULL AND password_hash IS NULL) OR (email IS NOT NULL AND password_hash IS NOT NULL)
@@ -256,7 +256,7 @@ CREATE TABLE users (
 
 -- Indexes
 CREATE INDEX idx_users_email ON users(email) WHERE email IS NOT NULL;
-CREATE INDEX idx_users_expo_device_id ON users(expo_device_id) WHERE expo_device_id IS NOT NULL;
+CREATE INDEX idx_users_device_id ON users(device_id) WHERE device_id IS NOT NULL;
 CREATE INDEX idx_users_created_at ON users(created_at);
 ```
 
@@ -291,19 +291,19 @@ There is also an `email_verification_tokens` table (added in migration 000005; c
 Account types are determined by which fields are populated (no separate `account_type` field):
 
 **Mobile-only account**:
-- `expo_device_id` is NOT NULL
+- `device_id` is NOT NULL
 - `email` and `password_hash` are NULL
 - Single-device only
 - Requires app reinstall to recover
 
 **Email-only account**:
 - `email` and `password_hash` are NOT NULL
-- `expo_device_id` is NULL
+- `device_id` is NULL
 - Multi-device support
 - No self-service password recovery (password reset is not implemented; see Password reset below)
 
 **Hybrid account** (after upgrade):
-- All three fields (`email`, `password_hash`, `expo_device_id`) are NOT NULL
+- All three fields (`email`, `password_hash`, `device_id`) are NOT NULL
 - Multi-device support
 - MUST use email/password for login (device ID login rejected)
 
@@ -315,7 +315,7 @@ Request/response schemas, status codes and examples live in [api/openapi.yaml](a
 |---------------|------|---------|
 | `GET /health/live`, `GET /health/ready` | none | Liveness; readiness (checks DB and Vault). Also answer `HEAD` |
 | `POST /api/v1/auth/register` | none | Email/password account; returns user + tokens |
-| `POST /api/v1/auth/register/mobile` | none | Mobile-only account from `expo_device_id` |
+| `POST /api/v1/auth/register/mobile` | none | Mobile-only account from `device_id` |
 | `POST /api/v1/auth/login` | none | Email/password login |
 | `POST /api/v1/auth/login/mobile` | none | Device ID login (rejected for hybrid accounts) |
 | `POST /api/v1/auth/refresh` | none | Rotate refresh token; returns new access + refresh token |
@@ -500,7 +500,7 @@ There is no `services/users` middleware package — same-user enforcement lives 
 
 ### Mobile Device Authentication
 
-**Device ID** (sent as `expo_device_id`):
+**Device ID** (sent as `device_id`):
 - `Settings.Secure.ANDROID_ID` on Android, `identifierForVendor` on iOS
 - Unique per app installation
 - Treated as credential (transmitted over HTTPS only)
@@ -664,7 +664,7 @@ ALTER TABLE users DROP COLUMN new_column;
 psql -U cairn_user -d cairn_users
 
 # View users
-SELECT id, email, expo_device_id, created_at FROM users;
+SELECT id, email, device_id, created_at FROM users;
 
 # View active refresh tokens
 SELECT user_id, device_info, created_at, expires_at
@@ -748,10 +748,10 @@ if err != nil {
 ```go
 type UserRepository interface {
     CreateUser(ctx context.Context, email, passwordHash string) (*models.User, error)
-    CreateMobileUser(ctx context.Context, expoDeviceID string) (*models.User, error)
+    CreateMobileUser(ctx context.Context, deviceID string) (*models.User, error)
     GetUserByID(ctx context.Context, id uuid.UUID) (*models.User, error)
     GetUserByEmail(ctx context.Context, email string) (*models.User, error)
-    GetUserByExpoDeviceID(ctx context.Context, expoDeviceID string) (*models.User, error)
+    GetUserByDeviceID(ctx context.Context, deviceID string) (*models.User, error)
     UpgradeAccount(ctx context.Context, id uuid.UUID, email, passwordHash string) (*models.User, error)
     UpdatePasswordHash(ctx context.Context, id uuid.UUID, passwordHash string) (*models.User, error)
     DeleteUser(ctx context.Context, id uuid.UUID) error
@@ -967,7 +967,7 @@ type User struct {
     ID           uuid.UUID
     Email        *string
     PasswordHash *string
-    ExpoDeviceID *string
+    DeviceID *string
     DisplayName  *string    // New field
     CreatedAt    time.Time
     UpdatedAt    time.Time
@@ -1042,7 +1042,7 @@ echo "eyJhbGciOiJSUzI1NiIs..." | cut -d'.' -f2 | base64 -d | jq
 psql -U cairn_user -d cairn_users
 
 -- View users
-SELECT id, email, expo_device_id, created_at, last_login_at FROM users;
+SELECT id, email, device_id, created_at, last_login_at FROM users;
 
 -- View active refresh tokens
 SELECT
@@ -1176,21 +1176,21 @@ The centralized Docker Compose setup ([infrastructure/docker/dev/docker-compose.
 **Mobile-only account**:
 ```go
 func (u *User) IsMobileOnly() bool {
-    return u.ExpoDeviceID != nil && u.Email == nil && u.PasswordHash == nil
+    return u.DeviceID != nil && u.Email == nil && u.PasswordHash == nil
 }
 ```
 
 **Email-only account**:
 ```go
 func (u *User) IsEmailOnly() bool {
-    return u.Email != nil && u.PasswordHash != nil && u.ExpoDeviceID == nil
+    return u.Email != nil && u.PasswordHash != nil && u.DeviceID == nil
 }
 ```
 
 **Hybrid account** (after upgrade):
 ```go
 func (u *User) IsHybrid() bool {
-    return u.Email != nil && u.PasswordHash != nil && u.ExpoDeviceID != nil
+    return u.Email != nil && u.PasswordHash != nil && u.DeviceID != nil
 }
 ```
 

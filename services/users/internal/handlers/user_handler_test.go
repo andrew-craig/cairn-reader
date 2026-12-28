@@ -441,7 +441,7 @@ func TestUpgradeAccount(t *testing.T) {
 
 		_ = decodeUser(t, w.Body.Bytes())
 
-		// PasswordHash and ExpoDeviceID are deliberately excluded from the
+		// PasswordHash and DeviceID are deliberately excluded from the
 		// JSON response (json:"-"), so IsHybrid()/IsMobileOnly() can't be
 		// evaluated from the decoded response - read the row back from the
 		// database instead, where both fields are populated.

@@ -63,7 +63,7 @@ Users Table
 - id (UUID, primary key)
 - email (string, unique, indexed, nullable for mobile-only users)
 - password_hash (string, nullable for mobile-only users)
-- expo_device_id (string, unique, indexed, nullable for email/password users)
+- device_id (string, unique, indexed, nullable for email/password users)
 - created_at (timestamp)
 - updated_at (timestamp)
 - last_login_at (timestamp)
@@ -122,10 +122,10 @@ Security Considerations
 
 Validation Rules
 * Account type is determined by which fields are populated (no separate account_type field):
-  - Mobile-only: expo_device_id is NOT NULL, email and password_hash are NULL
-  - Email-only: email and password_hash are NOT NULL, expo_device_id is NULL
-  - Hybrid: all three fields (email, password_hash, expo_device_id) are NOT NULL
-* Database constraints enforce uniqueness of both email and expo_device_id
+  - Mobile-only: device_id is NOT NULL, email and password_hash are NULL
+  - Email-only: email and password_hash are NOT NULL, device_id is NULL
+  - Hybrid: all three fields (email, password_hash, device_id) are NOT NULL
+* Database constraints enforce uniqueness of both email and device_id
 * Application logic derives authentication capabilities from field presence
 
 Multi-Device Support

@@ -16,6 +16,7 @@ Migrations are managed using [golang-migrate](https://github.com/golang-migrate/
 - `000008_drop_password_reset_tokens_table` - Drops `password_reset_tokens` (password reset was removed)
 - `000009_add_rotated_at_to_refresh_tokens` - Adds `refresh_tokens.rotated_at` so a refresh can be retried briefly after a lost reply
 - `000010_lowercase_emails` - Lowercases `users.email` and rejects any other form (`check_email_lowercase`); [stops if accounts differ only by case](#migration-000010-accounts-that-differ-only-by-case)
+- `000011_rename_device_id` - Renames the users device ID column, its unique constraint and its index to `device_id`
 
 Each migration has a matching `.down.sql`; `embed.go` embeds the files for the self-hosted binary.
 
@@ -58,15 +59,15 @@ go run cmd/migrate/main.go -command=up -env=.env.production
 ### Users Table
 
 Stores user account information with support for three account types:
-- **Mobile-only**: `expo_device_id` is set, `email` and `password_hash` are NULL
-- **Email-only**: `email` and `password_hash` are set, `expo_device_id` is NULL
+- **Mobile-only**: `device_id` is set, `email` and `password_hash` are NULL
+- **Email-only**: `email` and `password_hash` are set, `device_id` is NULL
 - **Hybrid**: All three fields are set (upgraded from mobile-only)
 
 Fields:
 - `id` - UUID primary key
 - `email` - Unique email address, always lowercase (nullable; migration 000010)
 - `password_hash` - Bcrypt password hash (nullable)
-- `expo_device_id` - Device ID (`ANDROID_ID` or iOS `identifierForVendor`) (nullable)
+- `device_id` - Device ID (`ANDROID_ID` or iOS `identifierForVendor`) (nullable)
 - `created_at` - Timestamp of account creation
 - `updated_at` - Timestamp of last update (auto-updated via trigger)
 - `last_login_at` - Timestamp of last successful login
@@ -75,7 +76,7 @@ Fields:
 
 Indexes:
 - `idx_users_email` - Partial index on email (where email IS NOT NULL)
-- `idx_users_expo_device_id` - Partial index on expo_device_id (where expo_device_id IS NOT NULL)
+- `idx_users_device_id` - Partial index on device_id (where device_id IS NOT NULL)
 - `idx_users_created_at` - Index on created_at for query performance
 
 ### Refresh Tokens Table

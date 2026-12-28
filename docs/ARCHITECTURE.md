@@ -241,7 +241,7 @@ The User Service is responsible for managing user access to the Cairn platform, 
 - User account creation and management (email/password or mobile device ID)
 - Stateless JWT authentication with RS256 signing
 - Refresh token management with automatic rotation and reuse detection
-- Mobile device authentication via device ID (Android ID on Android, `identifierForVendor` on iOS; sent as `expo_device_id`)
+- Mobile device authentication via device ID (Android ID on Android, `identifierForVendor` on iOS; sent as `device_id`)
 - Account upgrade from device-only to email/password
 - Authorization checks ensuring users can only access their own data
 - Secure secrets management with HashiCorp Vault
@@ -330,9 +330,9 @@ sequenceDiagram
         Auth->>DB: INSERT INTO users (email, password_hash)
         DB-->>Auth: user row
     else Mobile device ID — POST /api/v1/auth/register/mobile
-        Client->>API: {expo_device_id}
-        API->>Auth: RegisterMobile(expoDeviceID, deviceInfo, ip)
-        Auth->>DB: INSERT INTO users (expo_device_id)
+        Client->>API: {device_id}
+        API->>Auth: RegisterMobile(deviceID, deviceInfo, ip)
+        Auth->>DB: INSERT INTO users (device_id)
         DB-->>Auth: user row
     end
     Auth->>Auth: JWTManager.GenerateToken(user.ID) — RS256, kid header
@@ -358,9 +358,9 @@ sequenceDiagram
             Auth->>DB: ResetFailedLogins + UpdateLastLoginAt
         end
     else Mobile device ID — POST /api/v1/auth/login/mobile
-        Client->>API: {expo_device_id}
-        API->>Auth: LoginMobile(expoDeviceID, deviceInfo, ip)
-        Auth->>DB: SELECT * FROM users WHERE expo_device_id = $1
+        Client->>API: {device_id}
+        API->>Auth: LoginMobile(deviceID, deviceInfo, ip)
+        Auth->>DB: SELECT * FROM users WHERE device_id = $1
         DB-->>Auth: user row
         Auth->>Auth: user.CanLoginWithDevice()? (false for hybrid accounts)
         alt hybrid account
@@ -510,7 +510,7 @@ CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email VARCHAR(255) UNIQUE,                     -- NULL for mobile-only
     password_hash VARCHAR(255),                     -- NULL for mobile-only
-    expo_device_id VARCHAR(255) UNIQUE,             -- NULL for email-only
+    device_id VARCHAR(255) UNIQUE,                  -- NULL for email-only
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     last_login_at TIMESTAMP WITH TIME ZONE,
@@ -522,7 +522,7 @@ CREATE TABLE users (
     -- Account type constraints
     CONSTRAINT check_account_type CHECK (
         (email IS NOT NULL AND password_hash IS NOT NULL) OR
-        (expo_device_id IS NOT NULL)
+        (device_id IS NOT NULL)
     ),
     CONSTRAINT check_email_with_password CHECK (
         (email IS NULL AND password_hash IS NULL) OR
@@ -532,14 +532,14 @@ CREATE TABLE users (
 );
 
 CREATE INDEX idx_users_email ON users(email) WHERE email IS NOT NULL;
-CREATE INDEX idx_users_expo_device_id ON users(expo_device_id) WHERE expo_device_id IS NOT NULL;
+CREATE INDEX idx_users_device_id ON users(device_id) WHERE device_id IS NOT NULL;
 CREATE INDEX idx_users_created_at ON users(created_at);
 ```
 
 **Key Fields**:
 - `id`: Primary UUID identifier
 - `email` / `password_hash`: NULL together for mobile-only accounts. Emails are lowercased on entry, so the same address in any capitalisation is the same account
-- `expo_device_id`: the device's ID (Android ID or iOS `identifierForVendor`; the column name predates the native apps); NULL for email-only accounts
+- `device_id`: the device's ID (Android ID or iOS `identifierForVendor`); NULL for email-only accounts
 - `failed_login_attempts` / `locked_until` / `last_failed_login_at`: back the account-lockout policy (locks after 5 consecutive failures, 15-minute lockout by default)
 
 #### Refresh Tokens Table

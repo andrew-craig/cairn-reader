@@ -84,13 +84,13 @@ func (m *mockUserRepo) ConsumeEmailVerificationToken(ctx context.Context, tokenH
 func (m *mockUserRepo) CreateUser(ctx context.Context, email, passwordHash string) (*models.User, error) {
 	return nil, errors.New("not implemented")
 }
-func (m *mockUserRepo) CreateMobileUser(ctx context.Context, expoDeviceID string) (*models.User, error) {
+func (m *mockUserRepo) CreateMobileUser(ctx context.Context, deviceID string) (*models.User, error) {
 	return nil, errors.New("not implemented")
 }
 func (m *mockUserRepo) GetUserByEmail(ctx context.Context, email string) (*models.User, error) {
 	return nil, errors.New("not implemented")
 }
-func (m *mockUserRepo) GetUserByExpoDeviceID(ctx context.Context, expoDeviceID string) (*models.User, error) {
+func (m *mockUserRepo) GetUserByDeviceID(ctx context.Context, deviceID string) (*models.User, error) {
 	return nil, errors.New("not implemented")
 }
 func (m *mockUserRepo) UpgradeAccount(ctx context.Context, id uuid.UUID, email, passwordHash string) (*models.User, error) {

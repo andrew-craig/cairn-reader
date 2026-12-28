@@ -44,8 +44,8 @@ func (env *TestEnv) ValidateAccessToken(t *testing.T, token string) *pkgauth.Cla
 	return claims
 }
 
-// testDBConfig returns the test database configuration
-func testDBConfig() *database.Config {
+// DBConfig returns the test database configuration
+func DBConfig() *database.Config {
 	return &database.Config{
 		Host:            getEnv("DB_HOST", "localhost"),
 		Port:            getEnv("DB_PORT", "5433"),
@@ -61,7 +61,7 @@ func testDBConfig() *database.Config {
 
 // SetupTestEnvironment initializes all dependencies for integration tests
 func SetupTestEnvironment(t *testing.T) *TestEnv {
-	dbConfig := testDBConfig()
+	dbConfig := DBConfig()
 
 	// Apply the service's own migrations (no-op when already current)
 	require.NoError(t, database.RunMigrationsFS(dbConfig, migrations.FS), "Failed to migrate test database")
@@ -232,7 +232,7 @@ func (env *TestEnv) GenerateTestTokens(t *testing.T, userID uuid.UUID, deviceInf
 func WaitForDatabase(t *testing.T, maxWait time.Duration) {
 	start := time.Now()
 	for {
-		db, err := database.New(testDBConfig())
+		db, err := database.New(DBConfig())
 		if err == nil {
 			db.Close()
 			return
@@ -293,5 +293,5 @@ func RandomEmail() string {
 
 // RandomDeviceID generates a random device ID for testing
 func RandomDeviceID() string {
-	return fmt.Sprintf("ExponentPushToken[%s]", uuid.New().String())
+	return uuid.New().String()
 }

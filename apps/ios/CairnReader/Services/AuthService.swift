@@ -75,12 +75,12 @@ actor AuthService {
     }
 
     func loginWithDevice() async throws -> User {
-        try await authenticate("/api/v1/auth/login/mobile", DeviceCredentials(expoDeviceId: try await deviceIdentifier()))
+        try await authenticate("/api/v1/auth/login/mobile", DeviceCredentials(deviceId: try await deviceIdentifier()))
     }
 
     func registerWithDevice() async throws -> User {
         try await authenticate(
-            "/api/v1/auth/register/mobile", DeviceCredentials(expoDeviceId: try await deviceIdentifier()))
+            "/api/v1/auth/register/mobile", DeviceCredentials(deviceId: try await deviceIdentifier()))
     }
 
     /// Revokes the refresh token on the server when it can be reached, and clears the session

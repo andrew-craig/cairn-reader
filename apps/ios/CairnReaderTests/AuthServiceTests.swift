@@ -322,7 +322,7 @@ struct AuthLoginTests {
 
         _ = try await auth.loginWithDevice()
 
-        #expect(server.requests[0].jsonBody as? [String: String] == ["expo_device_id": expected])
+        #expect(server.requests[0].jsonBody as? [String: String] == ["device_id": expected])
     }
 
     @Test func missingDeviceIDThrowsWithoutARequest() async {

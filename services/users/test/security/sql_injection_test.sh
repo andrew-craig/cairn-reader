@@ -196,12 +196,12 @@ echo "Category: Mobile Registration"
 test_sql_injection \
     "SQL injection in device ID" \
     "/api/v1/auth/register/mobile" \
-    "{\"expo_device_id\":\"device' OR 1=1--\"}"
+    "{\"device_id\":\"device' OR 1=1--\"}"
 
 test_sql_injection \
     "UNION in device ID" \
     "/api/v1/auth/register/mobile" \
-    "{\"expo_device_id\":\"device'; SELECT * FROM users--\"}"
+    "{\"device_id\":\"device'; SELECT * FROM users--\"}"
 
 # Test 10: Second-order injection (via refresh token)
 echo ""
