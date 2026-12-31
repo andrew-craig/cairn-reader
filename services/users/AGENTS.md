@@ -492,7 +492,7 @@ There is no `services/users` middleware package — same-user enforcement lives 
 **Configuration**:
 - Applies to the entire `/api/v1/auth/*` route group per IP (single limit, not split by endpoint); `/api/v1/user/*` endpoints are not rate limited
 - Limit and window are configurable via `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW` (default: 10 requests per 1 minute; the default also applies if either is set to 0)
-- Uses an in-memory store. `pkg/middleware` also contains a Redis-backed limiter (`NewRedisRateLimiter`), but the users service does not wire it up and has no Redis configuration
+- Uses an in-memory store; there is no Redis-backed limiter or Redis configuration
 
 **Protected Endpoints** (all routes under `/api/v1/auth`):
 - `/register`, `/register/mobile`, `/login`, `/login/mobile`, `/refresh`, `/logout`, `/logout-all`
@@ -1159,7 +1159,7 @@ The centralized Docker Compose setup ([infrastructure/docker/dev/docker-compose.
 **Rate Limiting**:
 - 10 requests/minute (default) on the `/api/v1/auth/*` route group, IP-based (prevent brute force)
 - `/api/v1/user/*` endpoints are not rate limited
-- Rate limiting is in-memory per instance; a Redis-backed limiter exists in `pkg/middleware` but is not wired into the users service
+- Rate limiting is in-memory per instance
 
 ### Cross-Service Integration
 

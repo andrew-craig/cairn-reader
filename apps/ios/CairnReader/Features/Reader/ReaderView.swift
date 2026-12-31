@@ -191,7 +191,7 @@ private struct ReaderScreen: View {
     }
 
     /// The user's Dynamic Type body size for the base of the page's type scale (16 pt at the
-    /// default size, as `FontSizes.md`).
+    /// default size).
     private var baseSize: Double {
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize))
         return UIFontMetrics(forTextStyle: .body).scaledValue(for: 16, compatibleWith: traits)

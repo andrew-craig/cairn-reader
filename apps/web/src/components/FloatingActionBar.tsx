@@ -234,8 +234,8 @@ function renderIcon(name: FloatingActionBarIconName, active?: boolean) {
   }
 }
 
-// A fixed-position pill centered at the bottom of the viewport, mirroring the
-// mobile app's BottomActionMenu. Accepts a flat array of icon-button actions.
+// A fixed-position pill centered at the bottom of the viewport.
+// Accepts a flat array of icon-button actions.
 export default function FloatingActionBar({ actions }: FloatingActionBarProps) {
   return (
     <div className="fab" role="toolbar" aria-label="Article actions">

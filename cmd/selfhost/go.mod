@@ -79,8 +79,6 @@ replace github.com/andrew-craig/cairn-reader/pkg/logging => ../../pkg/logging
 
 replace github.com/andrew-craig/cairn-reader/pkg/middleware => ../../pkg/middleware
 
-replace github.com/andrew-craig/cairn-reader/pkg/models => ../../pkg/models
-
 replace github.com/andrew-craig/cairn-reader/services/users => ../../services/users
 
 replace github.com/andrew-craig/cairn-reader/services/read => ../../services/read

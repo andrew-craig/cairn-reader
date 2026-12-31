@@ -131,7 +131,7 @@ When the review backlog is exhausted, generate new targets in this order of cost
    - A route registered outside `RequireAuth`/`RequireInternalAPIKey` whose handler reads a `user_id` or writes shared state.
    - `json.NewDecoder(r.Body)` without `http.MaxBytesReader` upstream.
    - Multi-row `INSERT` without `ON CONFLICT` on a table with any uniqueness expectation.
-   - A client `struct` for another service's response, hand-maintained (vs. the shared-type pattern `pkg/models.Article`).
+   - A client `struct` for another service's response, hand-maintained.
    - `SELECT ... WHERE status='pending'` followed by a status update, without `FOR UPDATE SKIP LOCKED`.
    - A test whose assertions would still pass if the function under test were never called (assign-to-`_`, `assert.Error` with no error-type check).
    - Logging anything derived from a token, password, or verification/reset secret.

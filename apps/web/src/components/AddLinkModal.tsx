@@ -55,7 +55,7 @@ export default function AddLinkModal({ onClose, onSuccess, closing = false }: Ad
   );
   // Handle to the in-flight Find-feed request so a dismiss can abandon it —
   // same rationale as detectRunRef: a hung network request must never trap
-  // the user, and a late response must not setState (or, on mobile, alert).
+  // the user, and a late response must not setState.
   const discoverRunRef = useRef<{ cancelled: boolean } | null>(null);
 
   useFocusTrap(modalRef);

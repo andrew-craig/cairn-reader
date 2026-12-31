@@ -22,8 +22,8 @@ const EMPTY_COUNTS: YouCounts = {
   bookmarks: null,
 };
 
-// The You sub-menu, mirroring the mobile YouScreen menu order. `countKey` picks
-// which fetched count (if any) renders as a badge beside the item.
+// The You sub-menu. `countKey` picks which fetched count (if any) renders as a
+// badge beside the item.
 const YOU_ITEMS: Array<{ to: string; label: string; countKey?: keyof YouCounts }> = [
   { to: '/you/account', label: 'Account' },
   { to: '/you/rss', label: 'RSS', countKey: 'rss' },
@@ -64,7 +64,7 @@ export default function Sidebar() {
   const [counts, setCounts] = useState<YouCounts>(EMPTY_COUNTS);
 
   // Fetch the You counts in parallel with independent failure tolerance, so one
-  // broken endpoint doesn't hide the others (mirrors mobile YouScreen).
+  // broken endpoint doesn't hide the others (as on the mobile You screen).
   const refreshCounts = useCallback(async () => {
     const [subscriptionsResult, bookmarksResult] = await Promise.allSettled([
       ReadService.listAllSubscriptions(),

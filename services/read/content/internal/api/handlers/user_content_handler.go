@@ -102,7 +102,7 @@ func NewUserContentHandler(
 	}
 }
 
-// ListUserContents handles GET /api/v1/users/:user_id/contents
+// ListUserContents handles GET /api/v1/content/user/:user_id
 func (h *UserContentHandler) ListUserContents(w http.ResponseWriter, r *http.Request) {
 	authenticatedUserID, err := auth.GetUserIDOrError(r.Context())
 	if err != nil {
@@ -713,7 +713,7 @@ func (h *UserContentHandler) handleContentIDBasedSubmission(w http.ResponseWrite
 	api.WriteSuccess(w, http.StatusCreated, response, "v1")
 }
 
-// UpdateUserContent handles PATCH /api/v1/users/:user_id/contents/:content_id
+// UpdateUserContent handles PATCH /api/v1/content/user/:user_id/:content_id
 func (h *UserContentHandler) UpdateUserContent(w http.ResponseWriter, r *http.Request) {
 	// Extract authenticated user ID from context
 	authenticatedUserID, err := auth.GetUserIDOrError(r.Context())
@@ -807,7 +807,7 @@ func (h *UserContentHandler) UpdateUserContent(w http.ResponseWriter, r *http.Re
 	api.WriteSuccess(w, http.StatusOK, response, "v1")
 }
 
-// DeleteUserContent handles DELETE /api/v1/users/:user_id/contents/:content_id
+// DeleteUserContent handles DELETE /api/v1/content/user/:user_id/:content_id
 func (h *UserContentHandler) DeleteUserContent(w http.ResponseWriter, r *http.Request) {
 	// Extract authenticated user ID from context
 	authenticatedUserID, err := auth.GetUserIDOrError(r.Context())
@@ -848,7 +848,7 @@ func (h *UserContentHandler) DeleteUserContent(w http.ResponseWriter, r *http.Re
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// SearchUserContents handles GET /api/v1/users/:user_id/contents/search
+// SearchUserContents handles GET /api/v1/content/user/:user_id/search
 func (h *UserContentHandler) SearchUserContents(w http.ResponseWriter, r *http.Request) {
 	authenticatedUserID, err := auth.GetUserIDOrError(r.Context())
 	if err != nil {

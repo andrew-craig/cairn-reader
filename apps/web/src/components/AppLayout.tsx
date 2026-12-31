@@ -5,7 +5,7 @@ import './AppLayout.css';
 
 // The authenticated chrome: a persistent left sidebar with the main content
 // rendered alongside it. On mobile (<768px) the sidebar is hidden and replaced
-// by a bottom navigation bar (BottomNav). Replaces mobile's CustomTabBar.
+// by a bottom navigation bar (BottomNav).
 export default function AppLayout() {
   return (
     <div className="app-shell">

@@ -1,5 +1,5 @@
 /* Floating action bar — fixed pill at bottom-center of the viewport.
-   Mirrors the mobile app's BottomActionMenu (blur pill, 54px tall, gap 16px).
+   Blur pill, 54px tall, gap 16px.
    The bar sits above the mobile BottomNav (<768px) and uses a 24px margin
    at desktop. Uses CSS tokens from src/index.css. */
 

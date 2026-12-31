@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  configureDefaultServerUrl,
+  configureServerUrl,
   configureStorage,
   type StorageAdapter,
 } from '../config/api';
@@ -47,7 +47,7 @@ const SESSION = {
 
 beforeEach(async () => {
   configureStorage(inMemoryStorage());
-  configureDefaultServerUrl(() => 'https://api.test');
+  configureServerUrl('https://api.test');
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'log').mockImplementation(() => {});
   // Session state is module-level, so it survives between tests — reset it.
@@ -412,7 +412,7 @@ describe('several tabs sharing one session', () => {
     vi.resetModules();
     const config = await import('../config/api');
     config.configureStorage(storage);
-    config.configureDefaultServerUrl(() => 'https://api.test');
+    config.configureServerUrl('https://api.test');
     const tab = (await import('./auth')).AuthService;
     await tab.initialize();
     return tab;

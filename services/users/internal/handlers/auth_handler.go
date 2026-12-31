@@ -59,11 +59,6 @@ type LogoutRequest struct {
 	RefreshToken string `json:"refresh_token"`
 }
 
-// ErrorResponse represents an error response
-type ErrorResponse struct {
-	Error string `json:"error"`
-}
-
 // Register handles POST /auth/register
 // Creates a new user account with email and password
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {

@@ -5,14 +5,13 @@ import { ReadService } from '../services/read';
 import ArticleRow from '../components/ArticleRow';
 import './Read.css';
 
-// Bookmarks page size: single-page fetch, no infinite scroll (mirrors
-// mobile's BookmarksScreen which uses a 20-item page but the web version
-// keeps it simpler with a 50-item ceiling to avoid pagination complexity).
+// Bookmarks page size: single-page fetch, no infinite scroll (the
+// mobile apps page through 20 at a time; a 50-item ceiling keeps this simpler).
 const BOOKMARKS_LIMIT = 50;
 
 // The bookmarks screen (/you/bookmarks): saved articles the user has marked as
 // favourite. Same row layout as /read, reloads on mount so changes made in the
-// reader are reflected on return (matching mobile's useFocusEffect pattern).
+// reader are reflected on return.
 export default function Bookmarks() {
   const navigate = useNavigate();
   const [articles, setArticles] = useState<Article[]>([]);

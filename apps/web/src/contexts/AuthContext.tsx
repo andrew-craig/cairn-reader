@@ -5,9 +5,9 @@ import {
   useEffect,
   type ReactNode,
 } from 'react';
-import { AuthService, type User, loadServerUrl } from '@cairn/shared';
+import { AuthService, type User } from '@cairn/shared';
 
-// Same shape as the mobile AuthContext (web_app_requirements.md §Auth state):
+// Auth state for the app (web_app_requirements.md §Auth state):
 // user, isAuthenticated, isLoading, login, logout, plus the "clear tokens →
 // broadcast logout" listener that resets state when a service wipes tokens.
 interface AuthContextType {
@@ -40,7 +40,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const checkAuthStatus = async () => {
     try {
-      await loadServerUrl();
       await AuthService.initialize();
       const hasToken = await AuthService.isAuthenticated();
 
