@@ -89,13 +89,26 @@ cd apps/ios && bundle install && bundle exec fastlane match appstore --force
 
 CI runs Match read-only, so `beta` fails to sign until this is done.
 
-## Android Workflow
+## Android Workflows
 
 ### `android-checks.yml` - Lint, test and build
 
-**Triggers:** pull requests to `main` that touch `apps/android/**` or the reader page and fonts it packages from `apps/ios/CairnReader/Resources`.
+**Triggers:** pull requests to `main` that touch `apps/android/**` or the reader page and fonts it packages from `apps/ios/CairnReader/Resources`. Also run by `android-release.yml`.
 
 Validates the Gradle wrapper, then runs `lintDebug`, `testDebugUnitTest` and `assembleRelease` (R8 shrinking, unsigned) for the native app in `apps/android`. The debug APK is attached to the run as `cairn-reader-debug-apk`, to install on a device; on a failure the lint and test reports are attached as `android-reports`.
+
+### `android-release.yml` - Signed APK and GitHub release
+
+**Triggers:**
+- Automatic: push a tag like `android-v1.1.0`
+- Manual: Actions tab → "Android Release" → Run workflow. Attaches the signed APK to the run, to test on a device, and releases nothing
+
+**What it does:**
+- Runs the Android App Checks
+- Builds the release APK, signs it, prints the certificate's fingerprint and attaches the APK to the run as `cairn-reader-release-apk`
+- For a tag, creates a GitHub release with the APK and the notes from `apps/android/CHANGELOG.md`. Fails before building if the tag, `versionName` and the changelog do not agree
+
+**Secrets:** `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`. See [apps/android/CLAUDE.md](/apps/android/CLAUDE.md#signing-key) for creating them.
 
 ## Related Documentation
 
